@@ -7,6 +7,7 @@ dist/profile-countdown/
 **/bin/
 **/obj/
 out/
+out-sc/
 dist/
 
 # ===== 二进制可执行文件：源码仓库不含 exe/dll =====

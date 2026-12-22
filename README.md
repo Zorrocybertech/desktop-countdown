@@ -2,6 +2,10 @@
 
 一个贴在桌面右下角的倒计时小工具，采用 macOS 风格无边框窗口，可固定到 Windows 任务栏。
 
+## 下载安装
+
+直接到 [Releases 页面](https://github.com/Zorrocybertech/desktop-countdown/releases) 下载 `桌面倒计时_安装包_v1.0.exe`，双击安装即可。安装包已内置 .NET 运行时，并在检测到缺少 WebView2 时自动安装；安装过程会创建桌面快捷方式（可选）和开始菜单项，可在设置中卸载。
+
 ## 功能
 
 - 倒计时到每天的下班时间（默认 17:40），首次启动可设置，之后自动按当天日期计算
@@ -26,6 +30,8 @@ countdown-desktop/
 ├── app/
 │   ├── Program.cs      # WinForms 宿主：窗口/定位/圆角/与原生的通信
 │   └── app.csproj      # .NET 项目配置
+├── setup/
+│   └── installer.iss   # Inno Setup 安装脚本（Release 安装包由此生成）
 └── README.md
 ```
 
@@ -42,8 +48,17 @@ dotnet publish -c Release -o ../out
 
 产物 `out/桌面倒计时.exe` 需要与 `countdown.html`、`countdown.ico` 放在同一目录才能运行。
 
+生成免装 .NET 的单文件版本（用于安装包）：
+
+```bash
+cd app
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o ../out-sc
+```
+
+用户数据（下班时间、主题）保存在 `%LOCALAPPDATA%\DesktopCountdown\profile-countdown`，安装到 Program Files 后也能正常写入。
+
 ## 运行环境
 
 - Windows 10 / 11
-- .NET 9 Runtime（本项目为 framework-dependent 发布）
-- Microsoft Edge WebView2 Runtime
+- Microsoft Edge WebView2 Runtime（安装包会在缺少时引导安装）
+- 从源码构建需要 .NET 9 SDK；使用 Release 安装包无需另外安装 .NET

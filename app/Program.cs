@@ -132,6 +132,22 @@ internal sealed class CountdownForm : Form
         catch { }
     }
 
+    // 递归复制目录（用于首次迁移旧 profile 到 LocalAppData）
+    private static void CopyDirectory(string src, string dst)
+    {
+        Directory.CreateDirectory(dst);
+        foreach (var f in Directory.GetFiles(src))
+        {
+            var name = Path.GetFileName(f);
+            try { File.Copy(f, Path.Combine(dst, name), true); } catch { }
+        }
+        foreach (var d in Directory.GetDirectories(src))
+        {
+            var name = Path.GetFileName(d);
+            try { CopyDirectory(d, Path.Combine(dst, name)); } catch { }
+        }
+    }
+
     private async void CountdownForm_Load(object? sender, EventArgs e)
     {
         try
@@ -146,12 +162,19 @@ internal sealed class CountdownForm : Form
                 return;
             }
 
-            // 优先用 exe 同目录的 profile（自包含，固定任务栏后路径稳定）；
-            // 否则回退到父目录旧 profile，保留用户已保存的下班时间/主题
-            var userData = Path.Combine(baseDir, "profile-countdown");
+            // 用户数据放 LocalAppData：安装到 Program Files 后普通用户仍有写权限。
+            // 首次运行时若 exe 同目录存在旧 profile（旧版本地数据），整目录迁移过去，
+            // 保留用户已设置的下班时间/主题。
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var userData = Path.Combine(localAppData, "DesktopCountdown", "profile-countdown");
             if (!Directory.Exists(userData))
             {
-                userData = Path.GetFullPath(Path.Combine(baseDir, "..", "profile-countdown"));
+                Directory.CreateDirectory(Path.GetDirectoryName(userData)!);
+                var oldProfile = Path.Combine(baseDir, "profile-countdown");
+                if (Directory.Exists(oldProfile))
+                {
+                    CopyDirectory(oldProfile, userData);
+                }
             }
 
             var env = await CoreWebView2Environment.CreateAsync(userDataFolder: userData);

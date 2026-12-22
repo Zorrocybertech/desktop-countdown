@@ -1,0 +1,48 @@
+# ===== 浏览器 profile：含个人设置(History/localStorage)与缓存，绝不上传 =====
+profile-countdown/
+dist/profile-countdown/
+**/EBWebView/
+
+# ===== 编译产物 / 运行目录 =====
+**/bin/
+**/obj/
+out/
+dist/
+
+# ===== 二进制可执行文件：源码仓库不含 exe/dll =====
+*.exe
+*.dll
+*.pdb
+
+# ===== 测试截图 / 临时文件 =====
+*.png
+*.tmp
+*.log
+verify*.png
+round_check*.png
+mac_check.png
+desktop_check.png
+window_only.png
+
+# ===== WorkBuddy 内部元数据 =====
+*.miora
+
+# ===== 历史遗留脚本（HTA 版、启动器、打包脚本，非当前源码）=====
+countdown.hta
+launch_hta.vbs
+launch.vbs
+guardian_hta.ps1
+pin-topmost.ps1
+resize.ps1
+make_*.py
+make_*.ps1
+rebuild_lnk.ps1
+
+# ===== IDE 本地配置 =====
+*.csproj.user
+.vs/
+.idea/
+
+# ===== 系统文件 =====
+Thumbs.db
+desktop.ini

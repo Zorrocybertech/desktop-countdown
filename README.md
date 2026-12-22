@@ -1,0 +1,49 @@
+# 桌面倒计时（Desktop Countdown）
+
+一个贴在桌面右下角的倒计时小工具，采用 macOS 风格无边框窗口，可固定到 Windows 任务栏。
+
+## 功能
+
+- 倒计时到每天的下班时间（默认 17:40），首次启动可设置，之后自动按当天日期计算
+- 顶栏齿轮可随时重新设置下班时间（仅时:分）
+- macOS 风格彩色窗口按钮：黄色最小化、红色关闭；按住顶栏空白处可拖动窗口
+- 主题圆点切换配色；点击目标时间可直接修改
+- 进度条从 100% 递减到 0%，带 0/25/50/75/100% 刻度
+- 到点后显示庆祝动画，可点击「继续倒计时」滚动到下一次
+
+## 技术栈
+
+- .NET 9 WinForms + WebView2（C# 宿主窗口）
+- 单文件 HTML/CSS/JS 界面（`countdown.html`）
+- 窗口圆角通过 `GraphicsPath` + `Region` 实现
+
+## 目录结构
+
+```
+countdown-desktop/
+├── countdown.html      # 界面（核心）
+├── countdown.ico       # 图标
+├── app/
+│   ├── Program.cs      # WinForms 宿主：窗口/定位/圆角/与原生的通信
+│   └── app.csproj      # .NET 项目配置
+└── README.md
+```
+
+> 说明：仓库中 intentionally 不包含 `profile-countdown/`（浏览器 profile，含本机设置与缓存）、`dist/`、`out/`（编译产物）以及历史遗留的启动/打包脚本。这些是本地运行产物，不属于源码。
+
+## 构建
+
+需要 **.NET 9 SDK** 和 **WebView2 Runtime**（Windows 11 及较新 Windows 10 通常已内置）。
+
+```bash
+cd app
+dotnet publish -c Release -o ../out
+```
+
+产物 `out/桌面倒计时.exe` 需要与 `countdown.html`、`countdown.ico` 放在同一目录才能运行。
+
+## 运行环境
+
+- Windows 10 / 11
+- .NET 9 Runtime（本项目为 framework-dependent 发布）
+- Microsoft Edge WebView2 Runtime

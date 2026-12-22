@@ -4,7 +4,7 @@
 
 ## 下载安装
 
-直接到 [Releases 页面](https://github.com/Zorrocybertech/desktop-countdown/releases) 下载 `桌面倒计时_安装包_v1.0.exe`，双击安装即可。安装包已内置 .NET 运行时，并在检测到缺少 WebView2 时自动安装；安装过程会创建桌面快捷方式（可选）和开始菜单项，可在设置中卸载。
+到 [Releases 页面](https://github.com/Zorrocybertech/desktop-countdown/releases) 下载最新安装包，双击安装即可。安装包已内置 .NET 运行时，并在检测到缺少 WebView2 时自动安装；安装过程会创建桌面快捷方式（可选）和开始菜单项，可选择开机自启，可在设置中卸载。开机自启也可在程序的齿轮设置面板中随时开启/关闭。当前最新版本为 v1.1。
 
 ## 功能
 
@@ -14,12 +14,16 @@
 - 主题圆点切换配色；点击目标时间可直接修改
 - 进度条从 100% 递减到 0%，带 0/25/50/75/100% 刻度
 - 到点后显示庆祝动画，可点击「继续倒计时」滚动到下一次
+- 任务栏通知区常驻图标；点击关闭时可选择退出或隐藏到托盘，之后可从托盘恢复
+- 开机自启：安装时可勾选，之后也可在齿轮设置面板中随时开启/关闭；最小化启动，可在任务管理器「启动应用」中关闭
+- 启动时自动检查 GitHub 新版本（每 24 小时最多一次），发现新版显示徽标，点击打开 Release 页；离线时静默跳过
 
 ## 技术栈
 
 - .NET 9 WinForms + WebView2（C# 宿主窗口）
 - 单文件 HTML/CSS/JS 界面（`countdown.html`）
 - 窗口圆角通过 `GraphicsPath` + `Region` 实现
+- 托盘图标用 `NotifyIcon`；更新检查用 `HttpClient` 调 GitHub Releases API
 
 ## 目录结构
 

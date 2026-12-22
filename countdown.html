@@ -37,6 +37,14 @@
   .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;position:relative;z-index:20}
   .brand{display:flex;align-items:center;gap:9px;font-size:13px;letter-spacing:.14em;color:var(--sub);text-transform:uppercase}
   .dot{width:9px;height:9px;border-radius:50%;background:var(--glow2);box-shadow:0 0 12px var(--glow2)}
+  /* 新版本提示徽标（自动更新检查发现新版时显示） */
+  .update-badge{
+    display:none;align-items:center;margin-left:6px;padding:3px 8px;border-radius:999px;
+    background:rgba(108,140,255,.18);border:1px solid rgba(108,140,255,.5);
+    color:var(--txt);font-size:10px;letter-spacing:.02em;text-transform:none;
+    cursor:pointer;white-space:nowrap
+  }
+  .update-badge:hover{background:rgba(108,140,255,.34)}
   .icons{display:flex;gap:6px;flex:1;padding-left:26px}
   .icobtn{
     width:32px;height:32px;border-radius:10px;border:1px solid var(--card-brd);
@@ -134,6 +142,21 @@
     background:rgba(255,255,255,.07);color:var(--txt);font-size:20px;font-weight:700;
     text-align:center;outline:none;font-family:inherit;color-scheme:dark;margin-bottom:16px
   }
+  .setting-row{
+    display:flex;align-items:center;justify-content:space-between;width:100%;
+    font-size:12px;color:var(--sub);margin-bottom:14px;cursor:pointer
+  }
+  .setting-row input[type=checkbox]{
+    appearance:none;-webkit-appearance:none;width:34px;height:18px;border-radius:10px;
+    background:rgba(255,255,255,.16);border:1px solid var(--card-brd);position:relative;
+    cursor:pointer;transition:.2s;flex:none
+  }
+  .setting-row input[type=checkbox]::after{
+    content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;
+    background:#fff;transition:.2s
+  }
+  .setting-row input[type=checkbox]:checked{background:var(--accent)}
+  .setting-row input[type=checkbox]:checked::after{transform:translateX(16px)}
   .setup-actions{display:flex;gap:9px;width:100%}
   .setup-actions .btn{flex:1}
 
@@ -154,7 +177,7 @@
 
   <div class="widget">
     <div class="top">
-      <div class="brand"><span class="dot"></span><span>Countdown</span></div>
+      <div class="brand"><span class="dot"></span><span>Countdown</span><span class="update-badge" id="updateBadge" title="发现新版本，点击查看">新版本</span></div>
       <div class="icons">
         <button class="icobtn" id="resetBtn" title="设置下班时间">⚙</button>
         <button class="icobtn" id="themeBtn" title="切换主题"><span class="theme-dot" id="themeDot"></span></button>
@@ -195,6 +218,10 @@
       <h2>设置下班时间</h2>
       <p id="setupHint">请输入下班时间（时:分）<br>确认后不再询问；选择否将使用默认 17:40，下次打开继续询问</p>
       <input type="time" id="setupTime" value="17:40">
+      <label class="setting-row">
+        <span>开机自动启动</span>
+        <input type="checkbox" id="autoStartToggle">
+      </label>
       <div class="setup-actions">
         <button class="btn" id="setupNo">否</button>
         <button class="btn" id="setupYes">确认</button>
@@ -389,10 +416,32 @@
   $('winClose').addEventListener('click',function(){nativeMsg({type:'close'})});
   $('winMin').addEventListener('click',function(){nativeMsg({type:'min'})});
 
+  // 自动更新：宿主检查到新版本时调用，显示徽标；点击后用系统浏览器打开 Release 页
+  var updateUrl='';
+  window.showUpdateAvailable=function(tag,url){
+    updateUrl=url||'';
+    $('updateBadge').textContent='新版本 '+tag;
+    $('updateBadge').style.display='inline-flex';
+  };
+  $('updateBadge').addEventListener('click',function(e){
+    e.stopPropagation();
+    if(updateUrl) nativeMsg({type:'openUrl',url:updateUrl});
+  });
+
+  // 开机自启：状态由宿主推送，切换时写入/删除注册表 Run 项
+  var autoStartEnabled=false;
+  window.setAutoStartState=function(on){
+    autoStartEnabled=!!on;
+    $('autoStartToggle').checked=autoStartEnabled;
+  };
+  $('autoStartToggle').addEventListener('change',function(){
+    nativeMsg({type:'setAutoStart',enabled:this.checked});
+  });
+
   // 顶栏空白处按住拖动窗口（无边框窗口需自行实现拖动）
   var topEl=document.querySelector('.top'),dragging=false,lastX=0,lastY=0;
   topEl.addEventListener('mousedown',function(e){
-    if(e.target.closest('button')||e.target.closest('.macdots'))return;
+    if(e.target.closest('button')||e.target.closest('.macdots')||e.target.closest('#updateBadge'))return;
     if(e.button!==0)return;
     dragging=true;lastX=e.clientX;lastY=e.clientY;
     e.preventDefault();

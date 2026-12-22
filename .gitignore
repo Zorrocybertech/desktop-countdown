@@ -9,6 +9,7 @@ dist/profile-countdown/
 out/
 out-sc/
 dist/
+setup/source/
 
 # ===== 二进制可执行文件：源码仓库不含 exe/dll =====
 *.exe

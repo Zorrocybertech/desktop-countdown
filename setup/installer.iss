@@ -1,6 +1,6 @@
 ; 桌面倒计时 - Inno Setup 安装脚本
 #define MyAppName "桌面倒计时"
-#define MyAppVersion "1.0"
+#define MyAppVersion "1.1"
 #define MyAppPublisher "Zorrocybertech"
 #define MyAppExeName "桌面倒计时.exe"
 #define MyAppId "{{6F3A8C21-9D4E-4B7A-8E12-5C9F0A1D3E77}"
@@ -15,7 +15,7 @@ DefaultGroupName={#MyAppName}
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName}
 OutputDir=.
-OutputBaseFilename=桌面倒计时_安装包_v1.0
+OutputBaseFilename=桌面倒计时_安装包_v1.1
 SetupIconFile=source\countdown.ico
 Compression=lzma2/max
 SolidCompression=yes
@@ -31,6 +31,7 @@ Name: "chinese"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "快捷方式:"
+Name: "autoStart"; Description: "开机自动启动（可在任务管理器中关闭）"; GroupDescription: "快捷方式:"
 
 [Files]
 ; 主程序与界面文件
@@ -44,6 +45,10 @@ Source: "source\MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: delete
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\countdown.ico"
 Name: "{group}\卸载 {#MyAppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\countdown.ico"; Tasks: desktopicon
+
+[Registry]
+; 开机自启：仅对安装用户生效，带 --minimized 启动后直接进托盘；卸载时清理
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "DesktopCountdown"; ValueData: """{app}\{#MyAppExeName}"" --minimized"; Flags: uninsdeletevalue; Tasks: autoStart
 
 [Run]
 ; 检测 WebView2 Runtime 是否已安装，未安装则静默安装引导程序

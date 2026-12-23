@@ -277,17 +277,31 @@
   /* 更新确认 / 下载进度 / 轻提示 */
   .update-panel{
     position:absolute;inset:0;z-index:28;display:flex;flex-direction:column;
-    align-items:center;justify-content:center;text-align:center;padding:20px;
-    background:rgba(8,12,26,.96);border-radius:24px
+    align-items:center;justify-content:center;text-align:center;padding:24px 28px;gap:20px;
+    background:linear-gradient(150deg,var(--bg1),var(--bg2));border-radius:24px;overflow:hidden
   }
-  .update-panel h2{font-size:17px;font-weight:700;margin-bottom:8px}
-  .update-panel p{font-size:12px;color:var(--sub);line-height:1.6;margin-bottom:16px}
-  .update-panel .actions{display:flex;gap:9px;width:100%}
-  .update-panel .actions .btn{flex:1}
-  .dl-wrap{display:none;width:100%}
-  .dl-bar{height:8px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden}
-  .dl-fill{height:100%;width:0%;border-radius:6px;background:linear-gradient(90deg,var(--glow1),var(--glow2));transition:width .2s}
-  .dl-text{font-size:11px;color:var(--sub);margin-top:8px}
+  .update-panel::before{
+    content:"";position:absolute;left:50%;top:30%;width:280px;height:220px;
+    transform:translate(-50%,-50%);border-radius:50%;background:var(--glow1);
+    filter:blur(70px);opacity:.20;pointer-events:none
+  }
+  .up-head{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px}
+  .up-ico{
+    width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    margin-bottom:5px;background:linear-gradient(135deg,var(--glow1),var(--glow2));
+    box-shadow:0 0 26px rgba(108,140,255,.38),inset 0 1px 0 rgba(255,255,255,.35)
+  }
+  .up-ico svg{width:24px;height:24px;stroke:#fff;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .update-panel h2{font-size:18px;font-weight:700;letter-spacing:.04em}
+  .update-panel p{font-size:12px;color:var(--sub);line-height:1.55}
+  .update-panel .actions{position:relative;display:flex;gap:10px;width:100%;max-width:296px}
+  .update-panel .actions .btn{flex:1;padding:11px;font-size:13px}
+  .dl-wrap{position:relative;display:none;width:100%;max-width:296px}
+  .dl-meta{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--sub);margin-bottom:9px}
+  .dl-meta.single{justify-content:center}
+  .dl-speed{color:var(--txt);font-weight:600;font-variant-numeric:tabular-nums}
+  .dl-bar{height:9px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.2)}
+  .dl-fill{height:100%;width:0%;border-radius:6px;background:linear-gradient(90deg,var(--glow1),var(--glow2));box-shadow:0 0 14px var(--glow1);transition:width .2s}
   .toast{
     position:absolute;left:24px;right:24px;bottom:22px;z-index:30;display:flex;
     justify-content:center;padding:8px 12px;border-radius:10px;transform:translateY(8px);
@@ -423,7 +437,7 @@
         </label>
         <button class="setting-row" id="checkUpdateBtn">
           <span>检查更新</span>
-          <span class="row-value" id="appVersion">v1.6</span>
+          <span class="row-value" id="appVersion">v1.7</span>
         </button>
         <div class="author" title="GitHub: Zorrocybertech">by Zorrocybertech</div>
       </div>
@@ -447,11 +461,14 @@
 
     <!-- 更新确认 / 下载进度 -->
     <div class="update-panel" id="updatePanel">
-      <h2 id="upTitle">发现新版本</h2>
-      <p id="upDesc"></p>
+      <div class="up-head">
+        <div class="up-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 19h16"/></svg></div>
+        <h2 id="upTitle">发现新版本</h2>
+        <p id="upDesc"></p>
+      </div>
       <div class="dl-wrap" id="dlWrap">
+        <div class="dl-meta single" id="dlMeta"><span id="dlText">正在连接…</span><span class="dl-speed" id="dlSpeed"></span></div>
         <div class="dl-bar"><div class="dl-fill" id="dlFill"></div></div>
-        <div class="dl-text" id="dlText">正在下载…</div>
       </div>
       <div class="actions" id="upActions">
         <button class="btn" id="upCancel">取消</button>
@@ -781,6 +798,7 @@
     $('upConfirm').textContent='确认更新';
     $('upConfirm').style.display='';
     $('dlWrap').style.display='none';
+    setDlMeta('正在连接…');
     $('upActions').style.display='flex';
     $('upActions').classList.remove('fade-in');void $('upActions').offsetWidth;$('upActions').classList.add('fade-in');
     $('updatePanel').classList.add('show');
@@ -819,12 +837,18 @@
     $('upTitle').textContent='正在下载更新';
     $('upDesc').textContent='下载完成后将自动启动安装程序';
     $('dlFill').style.width='0%';
-    $('dlText').textContent='正在连接…';
+    setDlMeta('正在连接…');
     nativeMsg({type:'downloadUpdate',url:updateInfo.url});
   });
+  function setDlMeta(text){
+    var parts=String(text||'').split(' · ');
+    $('dlText').textContent=parts[0]||'';
+    $('dlSpeed').textContent=parts[1]||'';
+    $('dlMeta').classList.toggle('single',!parts[1]);
+  }
   window.updateDownloadProgress=function(pct,text){
     $('dlFill').style.width=pct+'%';
-    $('dlText').textContent=text||('正在下载… '+pct+'%');
+    setDlMeta(text||('正在下载… '+pct+'%'));
   };
   window.updateDownloadCancelled=function(){
     dlState='confirm';

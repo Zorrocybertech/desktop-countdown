@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
 using System.Net.Http;
 using System.Text.Json;
 using Microsoft.Win32;
@@ -22,7 +23,7 @@ static class Program
 
 internal sealed class CountdownForm : Form
 {
-    private const string AppVersion = "1.2";
+    private const string AppVersion = "1.3";
     private const string Repo = "Zorrocybertech/desktop-countdown";
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RunValueName = "DesktopCountdown";
@@ -45,12 +46,27 @@ internal sealed class CountdownForm : Form
     private readonly NotifyIcon _tray;
     private readonly bool _startMinimized;
     private bool _allowClose;
+    private bool _webReady;
 
     // 窗口尺寸（与 HTML 卡片一致，无边框）
     private const int WinW = 364;
     private const int WinH = 271;
 
-    private enum CloseChoice { Exit, Hide, Cancel }
+    // 原生标题栏拖动：让 Windows DWM 直接平移窗口，避免逐帧 postMessage 造成滞后与阴影抖动
+    private const uint WM_NCLBUTTONDOWN = 0x00A1;
+    private const int HTCAPTION = 2;
+
+    [DllImport("user32.dll")]
+    private static extern bool ReleaseCapture();
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out POINT lpPoint);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT { public int X; public int Y; }
 
     public CountdownForm(bool startMinimized)
     {
@@ -120,37 +136,29 @@ internal sealed class CountdownForm : Form
         Close();
     }
 
-    private static CloseChoice AskCloseChoice()
-    {
-        var r = MessageBox.Show(
-            "要退出程序吗？\n\n选择“是”：退出程序\n选择“否”：隐藏到任务栏托盘，程序继续运行\n选择“取消”：返回",
-            "桌面倒计时",
-            MessageBoxButtons.YesNoCancel,
-            MessageBoxIcon.Question);
-        return r switch
-        {
-            DialogResult.Yes => CloseChoice.Exit,
-            DialogResult.No => CloseChoice.Hide,
-            _ => CloseChoice.Cancel
-        };
-    }
-
     private void CountdownForm_FormClosing(object? sender, FormClosingEventArgs e)
     {
         if (_allowClose) return;
         if (e.CloseReason is CloseReason.ApplicationExitCall or CloseReason.WindowsShutDown) return;
 
-        var choice = AskCloseChoice();
-        if (choice == CloseChoice.Hide)
+        // 页面已就绪时由 HTML 弹出与程序同风格的居中确认框，用户选择后回传 closeChoice
+        if (_webReady)
         {
             e.Cancel = true;
-            Hide();
+            try { _ = _webView.ExecuteScriptAsync("window.showCloseDialog();"); } catch { }
         }
-        else if (choice == CloseChoice.Cancel)
+        else
         {
-            e.Cancel = true;
+            // 页面尚未加载完成时的兜底，避免窗口关不掉
+            var r = MessageBox.Show(
+                "要退出程序吗？\n\n选择“是”：退出程序\n选择“否”：隐藏到任务栏托盘，程序继续运行\n选择“取消”：返回",
+                "桌面倒计时",
+                MessageBoxButtons.YesNoCancel,
+                MessageBoxIcon.Question);
+            if (r == DialogResult.Yes) { _allowClose = true; _tray.Visible = false; }
+            else if (r == DialogResult.No) { e.Cancel = true; Hide(); }
+            else e.Cancel = true;
         }
-        // Exit：放行关闭
     }
 
     // 把窗体本身裁成圆角，去掉卡片圆角外露出的直角背景。
@@ -198,22 +206,21 @@ internal sealed class CountdownForm : Form
             var root = doc.RootElement;
             var type = root.GetProperty("type").GetString();
 
-            if (type == "drag")
+            if (type == "dragStart")
             {
-                var dx = root.GetProperty("dx").GetDouble();
-                var dy = root.GetProperty("dy").GetDouble();
-                var g = CreateGraphics();
-                float sx = g.DpiX / 96f, sy = g.DpiY / 96f;
-                g.Dispose();
                 BeginInvoke(new Action(() =>
                 {
-                    var p = Location;
-                    Location = new Point(
-                        p.X + (int)Math.Round(dx * sx),
-                        p.Y + (int)Math.Round(dy * sy));
+                    if (IsDisposed || !IsHandleCreated) return;
+                    ReleaseCapture();
+                    GetCursorPos(out var pt);
+                    var lParam = (IntPtr)((pt.Y << 16) | (pt.X & 0xFFFF));
+                    SendMessage(Handle, WM_NCLBUTTONDOWN, (IntPtr)HTCAPTION, lParam);
                 }));
                 return;
             }
+
+            // 兼容旧版网页的增量拖拽消息（不再使用）
+            if (type == "drag") return;
 
             if (type == "openUrl")
             {
@@ -227,6 +234,39 @@ internal sealed class CountdownForm : Form
             {
                 var enabled = root.GetProperty("enabled").GetBoolean();
                 BeginInvoke(new Action(() => SetAutoStart(enabled)));
+                return;
+            }
+
+            if (type == "ready")
+            {
+                BeginInvoke(new Action(async () =>
+                {
+                    _webReady = true;
+                    await _webView.ExecuteScriptAsync("window.setAppVersion(" + JsonSerializer.Serialize(AppVersion) + ");");
+                    var autoStart = IsAutoStartEnabled() ? "true" : "false";
+                    await _webView.ExecuteScriptAsync("window.setAutoStartState(" + autoStart + ");");
+                    await CheckForUpdateAsync();
+                }));
+                return;
+            }
+
+            if (type == "closeChoice")
+            {
+                var choice = root.GetProperty("choice").GetString();
+                BeginInvoke(new Action(() =>
+                {
+                    if (choice == "exit")
+                    {
+                        _allowClose = true;
+                        _tray.Visible = false;
+                        Close();
+                    }
+                    else if (choice == "hide")
+                    {
+                        Hide();
+                    }
+                    // cancel：HTML 已关闭弹窗，窗口保持原样
+                }));
                 return;
             }
 
@@ -522,15 +562,7 @@ internal sealed class CountdownForm : Form
             settings.IsZoomControlEnabled = false;
 
             _webView.CoreWebView2.WebMessageReceived += OnWebMessage;
-            _webView.CoreWebView2.NavigationCompleted += async (_, args) =>
-            {
-                if (!args.IsSuccess) return;
-                // 把版本号与注册表中的自启状态推送给设置面板
-                await _webView.ExecuteScriptAsync("window.setAppVersion(" + JsonSerializer.Serialize(AppVersion) + ");");
-                var autoStart = IsAutoStartEnabled() ? "true" : "false";
-                await _webView.ExecuteScriptAsync("window.setAutoStartState(" + autoStart + ");");
-                await CheckForUpdateAsync();
-            };
+            // 页面就绪由 JS 主动发 ready 消息确认（NavigationCompleted 的 IsSuccess 在 file:// 下可能为 false）
             _webView.CoreWebView2.Navigate(new Uri(htmlPath).AbsoluteUri);
         }
         catch (Exception ex)

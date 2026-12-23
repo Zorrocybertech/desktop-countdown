@@ -21,8 +21,8 @@
   /* 使用主题色的元素统一加渐变，覆盖背景/文字/边框/阴影 */
   body,.widget,.blob,.dot,.theme-dot,.theme-pop,.target .cal,
   .unit,.unit::after,.num,.lab,.lab b,.progress-meta,.track,.fill,.ticks,
-  .setup,.setup-ico,.field-label,.setup input[type=time],.setup-hint,
-  .done,.update-panel,.dl-bar,.dl-fill,.dl-text,.toast,.close-card{
+  .setup,.setup-ico,.field-label,.setup input[type=time],
+  .done,.update-panel,.dl-bar,.dl-fill,.dl-text,.toast,.close-card,.shutdown-card{
     transition:background .4s ease,background-color .4s ease,color .4s ease,
                border-color .4s ease,box-shadow .4s ease,text-shadow .4s ease
   }
@@ -31,7 +31,7 @@
     height:100%;
     font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
     background:linear-gradient(150deg,var(--bg1),var(--bg2));
-    color:var(--txt);overflow:hidden;position:relative;
+    color:var(--txt);overflow:hidden;position:relative;border-radius:24px;
     user-select:none;-webkit-user-select:none;
   }
   /* 背景光晕 */
@@ -45,17 +45,18 @@
   .widget{
     position:absolute;inset:0;padding:10px 24px 20px;
     display:flex;flex-direction:column;justify-content:space-between;
-    background:var(--card);border:1px solid var(--card-brd);border-radius:22px;
+    background:var(--card);border-radius:24px;
     backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
-    box-shadow:0 28px 70px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08);
+    /* 用内描边代替外边框，避免与窗体圆角裁剪边缘叠加产生锯齿/双线 */
+    box-shadow:inset 0 0 0 1px var(--card-brd),inset 0 1px 0 rgba(255,255,255,.08),0 28px 70px rgba(0,0,0,.5);
   }
   /* 页面/弹窗切换：淡入淡出 + 轻微缩放，避免生硬跳变 */
-  .setup,.done,.update-panel,.close-dialog,.theme-pop,.toast{
+  .setup,.done,.update-panel,.close-dialog,.shutdown-dialog,.theme-pop,.toast{
     opacity:0;visibility:hidden;pointer-events:none;transform:scale(.97);
     transition:opacity .26s ease,transform .26s cubic-bezier(.2,.9,.3,1),visibility 0s linear .26s,
                background .4s ease,border-color .4s ease,box-shadow .4s ease,color .4s ease
   }
-  .setup.show,.done.show,.update-panel.show,.close-dialog.show,.theme-pop.show,.toast.show{
+  .setup.show,.done.show,.update-panel.show,.close-dialog.show,.shutdown-dialog.show,.theme-pop.show,.toast.show{
     opacity:1;visibility:visible;pointer-events:auto;transform:none;
     transition:opacity .26s ease,transform .26s cubic-bezier(.2,.9,.3,1),visibility 0s,
                background .4s ease,border-color .4s ease,box-shadow .4s ease,color .4s ease
@@ -160,60 +161,107 @@
     background:rgba(255,255,255,.06);color:var(--txt);font-size:13px;cursor:pointer;transition:.2s;font-weight:600
   }
   .btn:hover{background:rgba(255,255,255,.13)}
+  .btn:disabled{opacity:.55;cursor:default}
+  .btn:disabled:hover{background:rgba(255,255,255,.06)}
 
-  /* 设置面板：独立完整页面，盖住首页顶栏 */
+  /* 设置面板：独立完整页面，盖住首页顶栏；控件放大且纵向紧凑铺满 */
   .setup{
     position:absolute;inset:0;z-index:25;display:flex;flex-direction:column;
-    padding:20px 22px 18px;text-align:left;
-    background:linear-gradient(150deg,var(--bg1),var(--bg2));border-radius:22px
+    padding:12px 20px 12px;text-align:left;gap:10px;
+    background:linear-gradient(150deg,var(--bg1),var(--bg2));border-radius:24px
   }
-  .setup-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
-  .setup-title{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;letter-spacing:.06em;color:var(--txt)}
+  .setup-top{display:flex;align-items:center;justify-content:space-between}
+  .setup-title{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:700;letter-spacing:.06em;color:var(--txt)}
   .setup-ico{
-    width:24px;height:24px;border-radius:8px;display:flex;align-items:center;justify-content:center;
-    background:rgba(108,140,255,.16);border:1px solid rgba(108,140,255,.35);font-size:13px
+    width:26px;height:26px;border-radius:9px;display:flex;align-items:center;justify-content:center;
+    background:rgba(108,140,255,.16);border:1px solid rgba(108,140,255,.35);font-size:14px
   }
-  .setup-content{flex:1;display:flex;flex-direction:column}
-  .field-label{font-size:11px;color:var(--sub);margin-bottom:7px;letter-spacing:.05em}
+  .setup-content{flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:9px}
+  .field-label{font-size:13px;font-weight:600;color:var(--txt);opacity:.82;margin-bottom:5px;letter-spacing:.04em}
   .setup input[type=time]{
-    position:relative;width:100%;padding:10px 12px;border-radius:11px;border:1px solid var(--accent);
-    background:rgba(255,255,255,.06);color:var(--txt);font-size:22px;font-weight:700;
+    position:relative;width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--accent);
+    background:rgba(255,255,255,.06);color:var(--txt);font-size:23px;font-weight:700;
     text-align:center;outline:none;font-family:inherit;color-scheme:dark;letter-spacing:.04em
   }
   /* 日历图标绝对定位，不挤占时间文字的居中空间 */
   .setup input[type=time]::-webkit-calendar-picker-indicator{
     position:absolute;right:12px;top:50%;transform:translateY(-50%);cursor:pointer
   }
-  .setup-hint{font-size:10.5px;color:var(--sub);line-height:1.5;margin:8px 2px 12px;min-height:15px}
+  .time-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+  .time-grid .field-label{margin-bottom:5px}
+  .time-grid input[type=time]{padding:11px 10px;font-size:23px}
+  .time-grid input[type=time]::-webkit-calendar-picker-indicator{right:9px;width:15px;height:15px}
   .setting-row{
     display:flex;align-items:center;justify-content:space-between;width:100%;
-    padding:10px 12px;margin-bottom:9px;border-radius:11px;
+    padding:11px 13px;border-radius:12px;
     background:rgba(255,255,255,.05);border:1px solid var(--card-brd);
-    font-size:12px;color:var(--txt);cursor:pointer;transition:.2s;text-align:left;font-family:inherit
+    font-size:13px;color:var(--txt);cursor:pointer;transition:.2s;text-align:left;font-family:inherit
   }
   .setting-row:hover{background:rgba(255,255,255,.1)}
-  .setting-row .row-value{font-size:11px;color:var(--sub)}
+  .setting-row .row-value{font-size:12px;color:var(--sub)}
   .setting-row input[type=checkbox]{
-    appearance:none;-webkit-appearance:none;width:34px;height:18px;border-radius:10px;
+    appearance:none;-webkit-appearance:none;width:36px;height:20px;border-radius:11px;
     background:rgba(255,255,255,.16);border:1px solid var(--card-brd);position:relative;
     cursor:pointer;transition:.2s;flex:none
   }
   .setting-row input[type=checkbox]::after{
-    content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;
+    content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;
     background:#fff;transition:.2s
   }
   .setting-row input[type=checkbox]:checked{background:var(--accent)}
   .setting-row input[type=checkbox]:checked::after{transform:translateX(16px)}
-  .setup-actions{display:flex;gap:9px;width:100%;margin-top:auto}
-  .setup-actions .btn{flex:1}
+  .setup-actions{display:flex;gap:10px;width:100%}
+  .setup-actions .btn{flex:1;padding:10px;font-size:13.5px}
   .btn.primary{background:linear-gradient(135deg,var(--glow1),var(--accent));border-color:transparent;color:#fff}
   .btn.primary:hover{filter:brightness(1.12)}
 
-  /* 完成庆祝 */
-  .done{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    background:rgba(8,12,26,.9);border-radius:26px;z-index:5;text-align:center;padding:20px}
-  .done .big{font-size:40px;animation:pop .6s cubic-bezier(.2,1.4,.4,1)}
-  .done .btn{flex:none;width:170px;margin-top:20px;font-size:13px}
+  /* 计时到达：全屏主题渐变 + 发光完成徽章 + 双操作 */
+  .done{
+    position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:48px 22px 18px;text-align:center;border-radius:24px;overflow:hidden;
+    background:radial-gradient(circle at 50% 22%,rgba(108,140,255,.16),transparent 62%),
+               linear-gradient(150deg,var(--bg1),var(--bg2))
+  }
+  .done::before{
+    content:"";position:absolute;width:220px;height:220px;top:50%;left:50%;
+    transform:translate(-50%,-58%);border-radius:50%;background:var(--glow1);
+    filter:blur(70px);opacity:.22;pointer-events:none
+  }
+  .done-badge{
+    position:relative;width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(135deg,var(--glow1),var(--glow2));
+    box-shadow:0 0 32px rgba(108,140,255,.45),inset 0 1px 0 rgba(255,255,255,.35);
+    animation:badgePop .55s cubic-bezier(.2,1.35,.4,1)
+  }
+  .done-badge::before{
+    content:"";position:absolute;inset:-8px;border-radius:50%;border:1.5px solid var(--glow2);
+    opacity:.55;animation:badgePulse 2.4s ease-out infinite
+  }
+  .done-badge svg{width:30px;height:30px;stroke:#fff;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  @keyframes badgePop{from{transform:scale(.45);opacity:0}to{transform:scale(1);opacity:1}}
+  @keyframes badgePulse{0%{transform:scale(.92);opacity:.6}100%{transform:scale(1.38);opacity:0}}
+  .done h2{
+    font-size:22px;font-weight:800;letter-spacing:.06em;margin-top:16px;
+    background:linear-gradient(90deg,var(--txt),var(--glow2));
+    -webkit-background-clip:text;background-clip:text;color:transparent
+  }
+  .done-sub{font-size:12px;color:var(--sub);margin-top:6px}
+  .done-time{
+    display:inline-flex;align-items:center;gap:5px;margin-top:9px;padding:4px 12px;border-radius:999px;
+    font-size:11px;color:var(--txt);background:rgba(255,255,255,.07);
+    border:1px solid var(--card-brd);font-variant-numeric:tabular-nums
+  }
+  .done-actions{display:flex;gap:10px;width:100%;max-width:272px;margin-top:18px}
+  .done .btn{flex:1;padding:10px 8px;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px}
+  .done .btn.danger{background:rgba(255,95,87,.13);border-color:rgba(255,95,87,.42);color:#ffb2ac}
+  .done .btn.danger:hover{background:rgba(255,95,87,.24)}
+  .done .btn .pwr{font-size:15px;line-height:1}
+  .done.show h2,.done.show .done-sub,.done.show .done-time,.done.show .done-actions{animation:doneRise .38s ease both}
+  .done.show h2{animation-delay:.06s}
+  .done.show .done-sub{animation-delay:.12s}
+  .done.show .done-time{animation-delay:.16s}
+  .done.show .done-actions{animation-delay:.22s}
+  @keyframes doneRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   @keyframes pop{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
   #confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
 
@@ -221,7 +269,7 @@
   .update-panel{
     position:absolute;inset:0;z-index:28;display:flex;flex-direction:column;
     align-items:center;justify-content:center;text-align:center;padding:20px;
-    background:rgba(8,12,26,.96);border-radius:22px
+    background:rgba(8,12,26,.96);border-radius:24px
   }
   .update-panel h2{font-size:17px;font-weight:700;margin-bottom:8px}
   .update-panel p{font-size:12px;color:var(--sub);line-height:1.6;margin-bottom:16px}
@@ -242,7 +290,7 @@
   .close-dialog{
     position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
     background:rgba(6,10,22,.68);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
-    border-radius:22px;padding:20px
+    border-radius:24px;padding:20px
   }
   .close-card{
     width:100%;max-width:290px;padding:20px 18px 16px;border-radius:18px;text-align:center;
@@ -260,6 +308,31 @@
   .close-actions .btn{flex:none;width:100%;padding:9px}
   .close-actions .btn.danger{background:rgba(255,95,87,.14);border-color:rgba(255,95,87,.42);color:#ffb2ac}
   .close-actions .btn.danger:hover{background:rgba(255,95,87,.24)}
+
+  /* 关机确认弹窗：与程序同风格，居中显示 */
+  .shutdown-dialog{
+    position:absolute;inset:0;z-index:42;display:flex;align-items:center;justify-content:center;
+    background:rgba(6,10,22,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    border-radius:24px;padding:20px
+  }
+  .shutdown-card{
+    width:100%;max-width:290px;padding:20px 18px 16px;border-radius:18px;text-align:center;
+    background:linear-gradient(150deg,var(--bg1),var(--bg2));
+    border:1px solid var(--card-brd);
+    box-shadow:0 22px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08)
+  }
+  .shutdown-dialog.show .shutdown-card{animation:pop .28s cubic-bezier(.2,1.3,.4,1)}
+  .shutdown-ico{
+    width:38px;height:38px;margin:0 auto 11px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+    font-size:19px;background:rgba(255,95,87,.16);border:1px solid rgba(255,95,87,.42);color:#ff8d86;
+    box-shadow:0 0 18px rgba(255,95,87,.18)
+  }
+  .shutdown-card h2{font-size:15px;font-weight:700;margin-bottom:7px}
+  .shutdown-card p{font-size:11.5px;color:var(--sub);line-height:1.6;margin-bottom:16px}
+  .shutdown-actions{display:flex;gap:9px}
+  .shutdown-actions .btn{flex:1;padding:9px}
+  .shutdown-actions .btn.danger{background:rgba(255,95,87,.14);border-color:rgba(255,95,87,.42);color:#ffb2ac}
+  .shutdown-actions .btn.danger:hover{background:rgba(255,95,87,.25)}
 </style>
 </head>
 <body>
@@ -270,7 +343,7 @@
     <div class="top">
       <div class="brand"><span class="dot"></span><span>Countdown</span><span class="update-badge" id="updateBadge" title="发现新版本，点击查看">新版本</span></div>
       <div class="icons">
-        <button class="icobtn" id="resetBtn" title="设置下班时间">⚙</button>
+        <button class="icobtn" id="resetBtn" title="设置工作时间">⚙</button>
         <button class="icobtn" id="themeBtn" title="切换主题"><span class="theme-dot" id="themeDot"></span></button>
         <div class="macdots" id="macdots">
           <button class="macdot min" id="winMin" title="最小化"></button>
@@ -314,16 +387,23 @@
         </div>
       </div>
       <div class="setup-content">
-        <div class="field-label">下班时间</div>
-        <input type="time" id="setupTime" value="17:40">
-        <p class="setup-hint" id="setupHint">设置每天的下班时间，到点提醒</p>
+        <div class="time-grid">
+          <div>
+            <div class="field-label">上班时间</div>
+            <input type="time" id="setupStart" value="09:00">
+          </div>
+          <div>
+            <div class="field-label">下班时间</div>
+            <input type="time" id="setupEnd" value="17:40">
+          </div>
+        </div>
         <label class="setting-row">
           <span>开机自动启动</span>
           <input type="checkbox" id="autoStartToggle">
         </label>
         <button class="setting-row" id="checkUpdateBtn">
           <span>检查更新</span>
-          <span class="row-value" id="appVersion">v1.2</span>
+          <span class="row-value" id="appVersion">v1.5</span>
         </button>
       </div>
       <div class="setup-actions">
@@ -332,10 +412,16 @@
       </div>
     </div>
 
-    <!-- 到点庆祝 -->
+    <!-- 计时到达 -->
     <div class="done" id="done">
-      <div class="big">🎉 时间到！</div>
-      <button class="btn" id="doneBack">继续倒计时</button>
+      <div class="done-badge"><svg viewBox="0 0 32 32"><path d="M7 17l6 6L25 10"/></svg></div>
+      <h2>时间到！</h2>
+      <div class="done-sub" id="doneSub">下班时间到，辛苦了</div>
+      <div class="done-time" id="doneTime">◷ 17:40</div>
+      <div class="done-actions">
+        <button class="btn" id="doneBack">返回计时器</button>
+        <button class="btn danger" id="doneShutdown"><span class="pwr">⏻</span>关机</button>
+      </div>
     </div>
 
     <!-- 更新确认 / 下载进度 -->
@@ -365,6 +451,19 @@
         </div>
       </div>
     </div>
+
+    <!-- 关机确认弹窗 -->
+    <div class="shutdown-dialog" id="shutdownDialog">
+      <div class="shutdown-card">
+        <div class="shutdown-ico">⏻</div>
+        <h2>确认要关机吗？</h2>
+        <p>确认后将在 3 秒后关闭计算机，请先保存正在进行的工作。</p>
+        <div class="shutdown-actions">
+          <button class="btn primary" id="shutdownCancel">取消</button>
+          <button class="btn danger" id="shutdownConfirm">确认关机</button>
+        </div>
+      </div>
+    </div>
     <canvas id="confetti"></canvas>
   </div>
 
@@ -383,23 +482,35 @@
     mono:{bg1:'#0d0f14',bg2:'#161a22',glow1:'#4b5563',glow2:'#9ca3af',accent:'#8b93a3'}
   };
 
-  var DEFAULT_HMS='17:40';
-  function targetFromHMS(hms){
-    var now=new Date();
-    var p=hms.split(':');var h=+p[0]||0,m=+p[1]||0,s=+p[2]||0;
-    return new Date(now.getFullYear(),now.getMonth(),now.getDate(),h,m,s).getTime();
+  var DEFAULT_START_HMS='09:00',DEFAULT_END_HMS='17:40';
+  function hmsToMinutes(hms){
+    var p=String(hms||'').split(':');
+    return (+p[0]||0)*60+(+p[1]||0);
   }
-  // 默认目标：启动当天的 17:40
-  function defaultTarget(){
-    return targetFromHMS(DEFAULT_HMS);
+  // 当天（或跨午夜时顺延一天）的上班 / 下班时间戳
+  function workRange(day){
+    var base=new Date(day.getFullYear(),day.getMonth(),day.getDate());
+    var start=base.getTime()+hmsToMinutes(state.hmsStart||DEFAULT_START_HMS)*60000;
+    var end=base.getTime()+hmsToMinutes(state.hms||DEFAULT_END_HMS)*60000;
+    if(end<=start)end+=86400000;
+    return {start:start,end:end};
   }
-  var state={target:defaultTarget(),start:Date.now(),theme:'aurora',hms:DEFAULT_HMS,mode:'daily'};
+  var state={target:Date.now(),start:Date.now(),theme:'aurora',hms:DEFAULT_END_HMS,hmsStart:DEFAULT_START_HMS,mode:'daily'};
   try{
     var raw=localStorage.getItem(KEY);
     if(raw){var p=JSON.parse(raw);for(var k in p){if(p.hasOwnProperty(k))state[k]=p[k]}}
   }catch(e){}
-  // 按天重复模式：每次启动都用已保存的下班时分生成当天目标
-  if(state.mode!=='once') state.target=targetFromHMS(state.hms||DEFAULT_HMS);
+  // 兼容旧设置：原来只有「下班时间」，补上默认上班时间 09:00
+  if(!state.hmsStart)state.hmsStart=DEFAULT_START_HMS;
+  if(!state.hms)state.hms=DEFAULT_END_HMS;
+  var finished=false;
+  // 每日模式：进度条与倒计时都以上下班时间为基准（start=上班，target=下班）
+  function syncDaily(){
+    var r=workRange(new Date());
+    state.start=r.start;state.target=r.end;finished=false;
+    $('done').classList.remove('show');
+  }
+  if(state.mode!=='once') syncDaily();
   function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
 
   function applyTheme(name){
@@ -422,15 +533,20 @@
     return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
   }
 
-  var finished=false;
+  var lastDayKey=new Date().toDateString();
   function render(){
+    // 跨天时自动切到新一天的工作时间
+    if(state.mode!=='once'){
+      var dk=new Date().toDateString();
+      if(dk!==lastDayKey){lastDayKey=dk;syncDaily();save()}
+    }
     $('targetText').textContent='目标时间：'+fmtDate(state.target);
 
     var diff=state.target-Date.now();
     if(diff<=0){
       $('d').textContent='00';$('h').textContent='00';$('m').textContent='00';$('s').textContent='00';
       $('fill').style.width='0%';$('pPct').textContent='0%';
-      if(!finished){finished=true;celebrate()}
+      if(!finished&&!editingTarget){finished=true;celebrate()}
       return;
     }
     finished=false;
@@ -450,20 +566,31 @@
   }
 
   // 目标时间：点击直接修改
+  // datetime-local 在键盘逐段输入时每完成一段就触发 change，不能立即提交；
+  // 否则输到一半的「过去时间」会被当成目标并触发「时间到」。
+  // 键盘输入只在 Enter / 失焦时提交，点选日期选择器（近期无按键）才即时提交。
+  var editingTarget=false,lastTargetEditAt=0;
+  function closeTargetInput(){
+    $('targetInput').style.display='none';
+    $('targetRow').style.display='flex';
+    editingTarget=false;
+  }
   function commitTarget(){
     var inp=$('targetInput');
-    if(inp.style.display==='none'||inp.style.display==='')return;
+    if(inp.style.display!=='block')return;
     var v=inp.value;
-    inp.style.display='none';
-    $('targetRow').style.display='flex';
+    closeTargetInput();
     if(!v)return;
     var t=new Date(v).getTime();
-    if(!isNaN(t)&&t>0){
-      if(t!==state.target)state.start=Date.now();
-      state.target=t;state.mode='once';finished=false;
-      $('done').classList.remove('show');
-      save();render();
+    if(isNaN(t)||t<=Date.now()){
+      showToast('目标时间需晚于当前时间');
+      render();
+      return;
     }
+    if(t!==state.target)state.start=Date.now();
+    state.target=t;state.mode='once';finished=false;
+    $('done').classList.remove('show');
+    save();render();
   }
   $('targetRow').addEventListener('click',function(){
     var inp=$('targetInput');
@@ -472,11 +599,25 @@
     inp.value=toLocalInput(state.target);
     inp.classList.remove('fade-in');void inp.offsetWidth;inp.classList.add('fade-in');
     inp.style.display='block';
+    editingTarget=true;lastTargetEditAt=0;
     inp.focus();
   });
-  $('targetInput').addEventListener('change',commitTarget);
+  $('targetInput').addEventListener('keydown',function(e){
+    lastTargetEditAt=Date.now();
+    if(e.key==='Enter'){e.preventDefault();commitTarget()}
+    else if(e.key==='Escape'){e.preventDefault();closeTargetInput()}
+  });
+  $('targetInput').addEventListener('input',function(){lastTargetEditAt=Date.now()});
+  $('targetInput').addEventListener('mousedown',function(){lastTargetEditAt=Date.now()});
+  $('targetInput').addEventListener('wheel',function(){lastTargetEditAt=Date.now()});
+  $('targetInput').addEventListener('change',function(){
+    if(Date.now()-lastTargetEditAt<1200)return;
+    // 选择器点选且值有效时才即时提交；无效或过去时间留给用户继续改
+    var t=new Date(this.value).getTime();
+    if(isNaN(t)||t<=Date.now())return;
+    commitTarget();
+  });
   $('targetInput').addEventListener('blur',commitTarget);
-  $('targetInput').addEventListener('keydown',function(e){if(e.key==='Enter')commitTarget()});
 
   // 主题：首页弹出选择
   $('themeBtn').addEventListener('click',function(e){
@@ -498,25 +639,18 @@
   });
 
   function applySetupTime(){
-    var hms=$('setupTime').value;
-    if(!hms)return;
-    var t=targetFromHMS(hms);
-    if(!isNaN(t)&&t>0){
-      state.hms=hms;state.mode='daily';state.target=t;state.start=Date.now();finished=false;
-      $('done').classList.remove('show');save();render();
-    }
-  }
-  function toHMS(ts){
-    var d=new Date(ts);
-    return pad(d.getHours())+':'+pad(d.getMinutes());
+    var s=$('setupStart').value,e=$('setupEnd').value;
+    if(!s||!e)return;
+    state.hmsStart=s;state.hms=e;state.mode='daily';
+    syncDaily();save();render();
   }
   var setupMode='first';
   function openSetup(fromFirstRun){
     setupMode=fromFirstRun?'first':'edit';
-    $('setupTime').value=state.mode==='daily'?(state.hms||DEFAULT_HMS):toHMS(state.target);
+    $('setupStart').value=state.hmsStart||DEFAULT_START_HMS;
+    $('setupEnd').value=state.hms||DEFAULT_END_HMS;
     $('setupNo').textContent=fromFirstRun?'否':'取消';
     $('setupYes').textContent=fromFirstRun?'确认':'保存';
-    $('setupHint').textContent=fromFirstRun?'设置每天的下班时间，到点提醒':'修改后从明天起按新时间倒计时';
     $('setup').classList.add('show');
   }
   $('setupYes').addEventListener('click',function(){
@@ -527,12 +661,12 @@
   $('setupNo').addEventListener('click',function(){
     $('setup').classList.remove('show');
     if(setupMode==='first'){
-      state.hms=DEFAULT_HMS;state.mode='daily';state.target=defaultTarget();state.start=Date.now();finished=false;
-      $('done').classList.remove('show');save();render();
+      state.hmsStart=DEFAULT_START_HMS;state.hms=DEFAULT_END_HMS;state.mode='daily';
+      syncDaily();save();render();
     }
     // edit 模式为取消：仅关闭面板，不改动任何设置
   });
-  $('resetBtn').title='设置下班时间';
+  $('resetBtn').title='设置工作时间';
   $('resetBtn').addEventListener('click',function(){openSetup(false)});
 
   // ===== 与原生窗口通信（WebView2）；普通浏览器里静默降级 =====
@@ -564,7 +698,7 @@
   $('closeCancel').addEventListener('click',function(){closeChoice('cancel')});
 
   // ===== 自动更新：确认面板 + 可视化下载进度 =====
-  var updateInfo=null,toastTimer=null;
+  var updateInfo=null,toastTimer=null,dlState='idle';
   function showToast(msg){
     $('toast').textContent=msg;
     $('toast').classList.add('show');
@@ -576,9 +710,12 @@
 
   function showUpdatePanel(){
     if(!updateInfo)return;
+    dlState='confirm';
     $('upTitle').textContent='发现新版本 '+updateInfo.tag;
     $('upDesc').textContent='点击“确认更新”后将直接下载安装包，下载完成后自动启动安装。';
+    $('upCancel').textContent='取消';
     $('upConfirm').textContent='确认更新';
+    $('upConfirm').style.display='';
     $('dlWrap').style.display='none';
     $('upActions').style.display='flex';
     $('upActions').classList.remove('fade-in');void $('upActions').offsetWidth;$('upActions').classList.add('fade-in');
@@ -597,11 +734,22 @@
   });
   $('checkUpdateBtn').addEventListener('click',function(){nativeMsg({type:'checkUpdate'})});
   $('upCancel').addEventListener('click',function(){
+    if(dlState==='downloading'){
+      dlState='cancelling';
+      $('upCancel').textContent='正在取消…';
+      $('upCancel').disabled=true;
+      nativeMsg({type:'cancelDownload'});
+      return;
+    }
     $('updatePanel').classList.remove('show');
   });
   $('upConfirm').addEventListener('click',function(){
     if(!updateInfo||!updateInfo.url){showToast('暂未找到安装包地址');return}
-    $('upActions').style.display='none';
+    dlState='downloading';
+    $('upConfirm').style.display='none';
+    $('upCancel').textContent='取消下载';
+    $('upCancel').disabled=false;
+    $('upActions').style.display='flex';
     $('dlWrap').style.display='block';
     $('dlWrap').classList.remove('fade-in');void $('dlWrap').offsetWidth;$('dlWrap').classList.add('fade-in');
     $('upTitle').textContent='正在下载更新';
@@ -614,13 +762,23 @@
     $('dlFill').style.width=pct+'%';
     $('dlText').textContent=text||('正在下载… '+pct+'%');
   };
+  window.updateDownloadCancelled=function(){
+    dlState='confirm';
+    $('upCancel').disabled=false;
+    $('updatePanel').classList.remove('show');
+    showToast('已取消下载');
+  };
   window.updateDownloadFailed=function(msg){
+    dlState='failed';
+    $('upCancel').textContent='关闭';
+    $('upCancel').disabled=false;
     $('upTitle').textContent='下载失败';
     $('upDesc').textContent=msg||'请稍后重试';
     $('dlWrap').style.display='none';
+    $('upConfirm').style.display='';
+    $('upConfirm').textContent='重试';
     $('upActions').style.display='flex';
     $('upActions').classList.remove('fade-in');void $('upActions').offsetWidth;$('upActions').classList.add('fade-in');
-    $('upConfirm').textContent='重试';
   };
 
   // 开机自启：状态由宿主推送，切换时写入/删除注册表 Run 项
@@ -645,18 +803,31 @@
   setupTopEl.addEventListener('mousedown',startDrag);
 
   function celebrate(){
+    var t=new Date(state.target);
+    $('doneSub').textContent=state.mode==='once'?'目标时间已到，辛苦了':'下班时间到，辛苦了';
+    $('doneTime').textContent='◷ '+pad(t.getHours())+':'+pad(t.getMinutes());
+    $('done').classList.remove('show');void $('done').offsetWidth;
     $('done').classList.add('show');
     launchConfetti();
   }
   $('doneBack').addEventListener('click',function(){
-    var hms=state.mode==='daily'?(state.hms||DEFAULT_HMS):toHMS(state.target);
-    var t=targetFromHMS(hms);
-    var now=Date.now();
-    while(t<=now)t+=86400000;
-    state.hms=hms;state.mode='daily';state.target=t;state.start=now;finished=false;
+    state.mode='daily';
+    var day=new Date(),r=workRange(day);
+    if(r.end<=Date.now()){day.setDate(day.getDate()+1);r=workRange(day)}
+    state.start=r.start;state.target=r.end;finished=false;
     if(confTimer){clearInterval(confTimer);confTimer=null;cx.clearRect(0,0,conf.width,conf.height)}
     $('done').classList.remove('show');
+    $('shutdownDialog').classList.remove('show');
     save();render();
+  });
+
+  // 关机：先弹同风格确认框，确认后由原生宿主执行系统关机
+  $('doneShutdown').addEventListener('click',function(){$('shutdownDialog').classList.add('show')});
+  $('shutdownCancel').addEventListener('click',function(){$('shutdownDialog').classList.remove('show')});
+  $('shutdownConfirm').addEventListener('click',function(){
+    $('shutdownDialog').classList.remove('show');
+    if(nativeMsg({type:'shutdown'})) showToast('即将关机…');
+    else showToast('关机功能仅在桌面程序中可用');
   });
 
   // 彩纸

@@ -1,6 +1,6 @@
 ; 桌面倒计时 - Inno Setup 安装脚本
 #define MyAppName "桌面倒计时"
-#define MyAppVersion "1.4"
+#define MyAppVersion "1.5"
 #define MyAppPublisher "Zorrocybertech"
 #define MyAppExeName "桌面倒计时.exe"
 #define MyAppId "{{6F3A8C21-9D4E-4B7A-8E12-5C9F0A1D3E77}"
@@ -15,13 +15,14 @@ DefaultGroupName={#MyAppName}
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName}
 OutputDir=.
-OutputBaseFilename=桌面倒计时_安装包_v1.4
+OutputBaseFilename=桌面倒计时_安装包_v1.5
 SetupIconFile=source\countdown.ico
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 ArchitecturesInstallIn64BitMode=x64
 PrivilegesRequired=admin
+ChangesAssociations=yes
 DisableProgramGroupPage=yes
 CloseApplications=yes
 RestartApplications=no
@@ -57,6 +58,16 @@ Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"
 Filename: "{app}\{#MyAppExeName}"; Description: "立即运行 {#MyAppName}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+procedure SHChangeNotify(wEventId: Integer; uFlags: Cardinal; dwItem1: Integer; dwItem2: Integer);
+external 'SHChangeNotify@shell32.dll stdcall';
+
+// 覆盖安装后主动刷新 Explorer 图标缓存，确保桌面/开始菜单快捷方式立即显示新图标
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    SHChangeNotify($08000000, $0000, 0, 0); // SHCNE_ASSOCCHANGED / SHCNF_IDLIST
+end;
+
 // 检测 WebView2 Runtime 是否已安装（通过注册表判断）
 function NeedWebView2(): Boolean;
 var

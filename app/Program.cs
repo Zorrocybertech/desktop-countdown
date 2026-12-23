@@ -4,6 +4,7 @@ using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Net.Http;
 using System.Text.Json;
+using System.Threading;
 using Microsoft.Win32;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -12,10 +13,38 @@ namespace CountdownApp;
 
 static class Program
 {
+    private const uint SHCNE_ASSOCCHANGED = 0x08000000;
+    private const uint SHCNE_UPDATEITEM = 0x00002000;
+    private const uint SHCNF_IDLIST = 0x0000;
+    private const uint SHCNF_PATHW = 0x0005;
+
+    [DllImport("shell32.dll")]
+    private static extern void SHChangeNotify(uint wEventId, uint uFlags, IntPtr dwItem1, IntPtr dwItem2);
+
+    // 覆盖安装后 Explorer 可能仍缓存旧快捷方式图标，主动通知刷新图标缓存
+    private static void RefreshExplorerIcons()
+    {
+        try
+        {
+            SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, IntPtr.Zero, IntPtr.Zero);
+            var exe = Application.ExecutablePath;
+            var ico = Path.Combine(Path.GetDirectoryName(exe)!, "countdown.ico");
+            foreach (var p in new[] { exe, ico })
+            {
+                if (!File.Exists(p)) continue;
+                var ptr = Marshal.StringToHGlobalUni(p);
+                try { SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, ptr, IntPtr.Zero); }
+                finally { Marshal.FreeHGlobal(ptr); }
+            }
+        }
+        catch { }
+    }
+
     [STAThread]
     static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
+        RefreshExplorerIcons();
         var startMinimized = args.Any(a => string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase));
         Application.Run(new CountdownForm(startMinimized));
     }
@@ -23,7 +52,7 @@ static class Program
 
 internal sealed class CountdownForm : Form
 {
-    private const string AppVersion = "1.4";
+    private const string AppVersion = "1.5";
     private const string Repo = "Zorrocybertech/desktop-countdown";
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RunValueName = "DesktopCountdown";
@@ -35,6 +64,7 @@ internal sealed class CountdownForm : Form
     private static readonly HttpClient _http = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
     private static readonly HttpClient _downloadHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
     private static string _pendingUpdateTag = "";
+    private static CancellationTokenSource? _downloadCts;
 
     static CountdownForm()
     {
@@ -207,9 +237,10 @@ internal sealed class CountdownForm : Form
     }
 
     // 把窗体本身裁成圆角，去掉卡片圆角外露出的直角背景。
+    // 半径 20 物理像素与 HTML 卡片 24px CSS（zoom .82 → 约 19.7px）对齐，避免双层圆角错位。
     private void ApplyRoundedRegion()
     {
-        int r = 18;
+        int r = 20;
         var path = new GraphicsPath();
         path.AddArc(0, 0, r, r, 180, 90);
         path.AddArc(WinW - r, 0, r, r, 270, 90);
@@ -426,6 +457,33 @@ internal sealed class CountdownForm : Form
                 return;
             }
 
+            if (type == "shutdown")
+            {
+                BeginInvoke(new Action(() =>
+                {
+                    try
+                    {
+                        // 3 秒缓冲：给出系统关机提示，也允许用户用 shutdown /a 撤销
+                        var p = Process.Start(new ProcessStartInfo("shutdown", "/s /t 3")
+                        {
+                            UseShellExecute = false,
+                            CreateNoWindow = true
+                        });
+                        if (p == null) throw new Exception("无法启动关机命令");
+                    }
+                    catch (Exception ex)
+                    {
+                        try
+                        {
+                            _ = _webView.ExecuteScriptAsync("window.showToast(" +
+                                JsonSerializer.Serialize("关机失败：" + ex.Message) + ");");
+                        }
+                        catch { }
+                    }
+                }));
+                return;
+            }
+
             if (type == "checkUpdate")
             {
                 BeginInvoke(new Action(async () => { await CheckForUpdateAsync(force: true); }));
@@ -436,7 +494,18 @@ internal sealed class CountdownForm : Form
             {
                 var url = root.GetProperty("url").GetString();
                 if (!string.IsNullOrEmpty(url))
-                    _ = Task.Run(() => DownloadUpdateAsync(url!));
+                {
+                    _downloadCts?.Cancel();
+                    var cts = new CancellationTokenSource();
+                    _downloadCts = cts;
+                    _ = Task.Run(() => DownloadUpdateAsync(url!, cts.Token));
+                }
+                return;
+            }
+
+            if (type == "cancelDownload")
+            {
+                _downloadCts?.Cancel();
                 return;
             }
 
@@ -558,6 +627,20 @@ internal sealed class CountdownForm : Form
         catch { }
     }
 
+    private void ReportDownloadCancelled()
+    {
+        try
+        {
+            if (IsDisposed) return;
+            BeginInvoke(new Action(() =>
+            {
+                try { _ = _webView.ExecuteScriptAsync("window.updateDownloadCancelled();"); }
+                catch { }
+            }));
+        }
+        catch { }
+    }
+
     private void ReportDownloadFailed(string msg)
     {
         try
@@ -576,40 +659,56 @@ internal sealed class CountdownForm : Form
         catch { }
     }
 
-    private async Task DownloadUpdateAsync(string url)
+    private static string FormatSpeed(double bytesPerSec)
     {
+        if (bytesPerSec < 1024) return Math.Round(bytesPerSec) + " B/s";
+        if (bytesPerSec < 1024 * 1024) return (bytesPerSec / 1024).ToString("0.#") + " KB/s";
+        return (bytesPerSec / (1024 * 1024)).ToString("0.##") + " MB/s";
+    }
+
+    private async Task DownloadUpdateAsync(string url, CancellationToken ct)
+    {
+        var tag = string.IsNullOrEmpty(_pendingUpdateTag) ? "latest" : _pendingUpdateTag;
+        var path = Path.Combine(Path.GetTempPath(), "desktop-countdown-setup-" + tag + ".exe");
         try
         {
-            var tag = string.IsNullOrEmpty(_pendingUpdateTag) ? "latest" : _pendingUpdateTag;
-            var path = Path.Combine(Path.GetTempPath(), "desktop-countdown-setup-" + tag + ".exe");
             ReportDownloadProgress(0, "正在连接…");
 
             long readTotal = 0;
-            using (var response = await _downloadHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead))
+            using (var response = await _downloadHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct))
             {
                 response.EnsureSuccessStatusCode();
                 var total = response.Content.Headers.ContentLength ?? 0;
                 await using var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true);
-                await using var stream = await response.Content.ReadAsStreamAsync();
+                await using var stream = await response.Content.ReadAsStreamAsync(ct);
                 var buffer = new byte[81920];
-                var lastPct = -1;
+                var lastSample = Environment.TickCount64;
+                long sampleBytes = 0;
+                double smoothSpeed = 0;
                 while (true)
                 {
-                    var read = await stream.ReadAsync(buffer);
+                    var read = await stream.ReadAsync(buffer.AsMemory(), ct);
                     if (read == 0) break;
-                    await fs.WriteAsync(buffer.AsMemory(0, read));
+                    await fs.WriteAsync(buffer.AsMemory(0, read), ct);
                     readTotal += read;
-                    if (total > 0)
+                    sampleBytes += read;
+
+                    var now = Environment.TickCount64;
+                    var elapsed = now - lastSample;
+                    if (elapsed >= 300)
                     {
-                        var pct = (int)Math.Min(100, readTotal * 100 / total);
-                        if (pct != lastPct && (pct - lastPct >= 2 || pct == 100))
-                        {
-                            lastPct = pct;
-                            ReportDownloadProgress(pct, "正在下载… " + pct + "%");
-                        }
+                        var inst = sampleBytes * 1000.0 / elapsed;
+                        smoothSpeed = smoothSpeed <= 0 ? inst : smoothSpeed * 0.45 + inst * 0.55;
+                        sampleBytes = 0;
+                        lastSample = now;
+                        var pct = total > 0 ? (int)Math.Min(100, readTotal * 100 / total) : 0;
+                        var speed = FormatSpeed(smoothSpeed);
+                        ReportDownloadProgress(pct, total > 0
+                            ? "正在下载… " + pct + "% · " + speed
+                            : "正在下载… " + speed);
                     }
                 }
-                await fs.FlushAsync();
+                await fs.FlushAsync(ct);
             }
 
             if (readTotal < 1024 * 1024) throw new Exception("下载文件过小，请重试");
@@ -621,13 +720,19 @@ internal sealed class CountdownForm : Form
             if (sig[0] != (byte)'M' || sig[1] != (byte)'Z') throw new Exception("下载文件不是有效的安装程序");
 
             ReportDownloadProgress(100, "下载完成，正在启动安装…");
-            await Task.Delay(400);
+            await Task.Delay(400, ct);
             _allowClose = true;
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
             BeginInvoke(new Action(() => Close()));
         }
+        catch (OperationCanceledException)
+        {
+            try { if (File.Exists(path)) File.Delete(path); } catch { }
+            ReportDownloadCancelled();
+        }
         catch (Exception ex)
         {
+            try { if (File.Exists(path)) File.Delete(path); } catch { }
             ReportDownloadFailed(ex.Message);
         }
     }

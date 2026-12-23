@@ -19,7 +19,7 @@
   }
   *{box-sizing:border-box;margin:0;padding:0}
   /* 使用主题色的元素统一加渐变，覆盖背景/文字/边框/阴影 */
-  body,.widget,.blob,.dot,.theme-dot,.theme-pop,.target .cal,
+  body,.widget,.blob,.dot,.theme-pop,.target .cal,
   .unit,.unit::after,.num,.lab,.lab b,.progress-meta,.track,.fill,.ticks,
   .setup,.setup-ico,.field-label,.setup input[type=time],
   .done,.update-panel,.dl-bar,.dl-fill,.dl-text,.toast,.close-card,.shutdown-card{
@@ -83,7 +83,8 @@
     display:flex;align-items:center;justify-content:center;transition:.2s;font-size:15px
   }
   .icobtn:hover{background:rgba(255,255,255,.12);color:var(--txt)}
-  .theme-dot{width:15px;height:15px;border-radius:50%;background:linear-gradient(135deg,var(--glow1),var(--glow2));box-shadow:0 0 8px rgba(0,0,0,.4)}
+  .icobtn svg{width:19px;height:19px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  #resetBtn svg{width:20px;height:20px}
 
   /* 窗口按钮：右上角最小化/关闭，符合 Windows 习惯（最小化在左、关闭在右） */
   .macdots{display:flex;align-items:center;gap:13px;margin-left:auto}
@@ -153,7 +154,14 @@
   .progress-meta #pPct{color:var(--txt);font-weight:700}
   .track{height:8px;border-radius:6px;background:rgba(255,255,255,.08);position:relative}
   .fill{height:100%;width:0%;border-radius:6px;background:linear-gradient(90deg,var(--glow1),var(--glow2));transition:width .8s ease,background .4s ease,box-shadow .4s ease;box-shadow:0 0 14px var(--glow1)}
-  .ticks{display:flex;justify-content:space-between;margin-top:6px;font-size:10px;color:var(--sub)}
+  /* 刻度按轨道百分比精确定位，避免 space-between 造成两端与中间刻度偏移 */
+  .ticks{position:relative;height:15px;margin-top:6px;font-size:10px;color:var(--sub)}
+  .ticks span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+  .ticks span:nth-child(1){left:0;transform:none}
+  .ticks span:nth-child(2){left:25%}
+  .ticks span:nth-child(3){left:50%}
+  .ticks span:nth-child(4){left:75%}
+  .ticks span:nth-child(5){left:100%;transform:translateX(-100%)}
 
   .foot{display:flex;gap:9px;margin-top:20px}
   .btn{
@@ -167,7 +175,7 @@
   /* 设置面板：独立完整页面，盖住首页顶栏；控件放大且纵向紧凑铺满 */
   .setup{
     position:absolute;inset:0;z-index:25;display:flex;flex-direction:column;
-    padding:12px 20px 12px;text-align:left;gap:10px;
+    padding:10px 20px 12px;text-align:left;gap:8px;
     background:linear-gradient(150deg,var(--bg1),var(--bg2));border-radius:24px
   }
   .setup-top{display:flex;align-items:center;justify-content:space-between}
@@ -176,7 +184,7 @@
     width:26px;height:26px;border-radius:9px;display:flex;align-items:center;justify-content:center;
     background:rgba(108,140,255,.16);border:1px solid rgba(108,140,255,.35);font-size:14px
   }
-  .setup-content{flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:9px}
+  .setup-content{flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
   .field-label{font-size:13px;font-weight:600;color:var(--txt);opacity:.82;margin-bottom:5px;letter-spacing:.04em}
   .setup input[type=time]{
     position:relative;width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--accent);
@@ -210,6 +218,7 @@
   }
   .setting-row input[type=checkbox]:checked{background:var(--accent)}
   .setting-row input[type=checkbox]:checked::after{transform:translateX(16px)}
+  .author{text-align:right;font-size:10.5px;color:var(--sub);opacity:.8;letter-spacing:.03em;padding-right:2px}
   .setup-actions{display:flex;gap:10px;width:100%}
   .setup-actions .btn{flex:1;padding:10px;font-size:13.5px}
   .btn.primary{background:linear-gradient(135deg,var(--glow1),var(--accent));border-color:transparent;color:#fff}
@@ -285,6 +294,16 @@
     background:rgba(12,18,38,.96);border:1px solid var(--card-brd);
     font-size:12px;color:var(--txt);box-shadow:0 10px 24px rgba(0,0,0,.5)
   }
+  /* 自绘悬停提示：替代 Chromium/WebView2 的原生 title 气泡，重复悬停也能稳定显示 */
+  .tip{
+    position:absolute;z-index:50;pointer-events:none;white-space:nowrap;
+    padding:5px 10px;border-radius:8px;font-size:11.5px;color:var(--txt);
+    background:rgba(12,18,38,.96);border:1px solid var(--card-brd);
+    box-shadow:0 8px 22px rgba(0,0,0,.5);
+    opacity:0;visibility:hidden;transform:translateY(-4px);
+    transition:opacity .14s ease,transform .14s ease,visibility 0s linear .14s
+  }
+  .tip.show{opacity:1;visibility:visible;transform:none;transition:opacity .14s ease,transform .14s ease,visibility 0s}
 
   /* 关闭确认弹窗：与程序同风格，居中显示 */
   .close-dialog{
@@ -343,8 +362,9 @@
     <div class="top">
       <div class="brand"><span class="dot"></span><span>Countdown</span><span class="update-badge" id="updateBadge" title="发现新版本，点击查看">新版本</span></div>
       <div class="icons">
-        <button class="icobtn" id="resetBtn" title="设置工作时间">⚙</button>
-        <button class="icobtn" id="themeBtn" title="切换主题"><span class="theme-dot" id="themeDot"></span></button>
+        <button class="icobtn" id="resetBtn" title="设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.23 9.65L22.01 10.05L22.01 13.95L19.23 14.35L18.77 15.45L20.46 17.70L17.70 20.46L15.45 18.77L14.35 19.23L13.95 22.01L10.05 22.01L9.65 19.23L8.55 18.77L6.30 20.46L3.54 17.70L5.23 15.45L4.77 14.35L1.99 13.95L1.99 10.05L4.77 9.65L5.23 8.55L3.54 6.30L6.30 3.54L8.55 5.23L9.65 4.77L10.05 1.99L13.95 1.99L14.35 4.77L15.45 5.23L17.70 3.54L20.46 6.30L18.77 8.55Z"/><circle cx="12" cy="12" r="3.1"/></svg></button>
+        <button class="icobtn" id="feedbackBtn" title="问题反馈（GitHub Issues）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.3 2.4c-.7.25-1 .8-1 1.5v.3"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></svg></button>
+        <button class="icobtn" id="themeBtn" title="主题"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4 4.2L6 5.4L3.4 7.8L5.5 10.4L7.5 9.2V19.5Q7.5 20.5 8.5 20.5H15.5Q16.5 20.5 16.5 19.5V9.2L18.5 10.4L20.6 7.8L18 5.4L15.6 4.2C14.8 5.5 13.5 6.2 12 6.2C10.5 6.2 9.2 5.5 8.4 4.2Z"/></svg></button>
         <div class="macdots" id="macdots">
           <button class="macdot min" id="winMin" title="最小化"></button>
           <button class="macdot close" id="winClose" title="关闭"></button>
@@ -403,8 +423,9 @@
         </label>
         <button class="setting-row" id="checkUpdateBtn">
           <span>检查更新</span>
-          <span class="row-value" id="appVersion">v1.5</span>
+          <span class="row-value" id="appVersion">v1.6</span>
         </button>
+        <div class="author" title="GitHub: Zorrocybertech">by Zorrocybertech</div>
       </div>
       <div class="setup-actions">
         <button class="btn" id="setupNo">取消</button>
@@ -464,6 +485,7 @@
         </div>
       </div>
     </div>
+    <div class="tip" id="tip" role="tooltip"></div>
     <canvas id="confetti"></canvas>
   </div>
 
@@ -666,8 +688,44 @@
     }
     // edit 模式为取消：仅关闭面板，不改动任何设置
   });
-  $('resetBtn').title='设置工作时间';
   $('resetBtn').addEventListener('click',function(){openSetup(false)});
+
+  // ===== 自绘悬停提示：Chromium/WebView2 的原生 title 在重复悬停相同内容时可能不再弹出 =====
+  (function(){
+    var tip=$('tip'), widget=document.querySelector('.widget'), timer=null, owner=null;
+    function hide(){clearTimeout(timer);timer=null;owner=null;tip.classList.remove('show')}
+    function show(el){
+      var text=el.getAttribute('data-tip');
+      if(!text)return;
+      // getBoundingClientRect 是缩放后的视觉坐标，而 style.left/top 与 offsetWidth 是缩放前的布局坐标
+      var z=parseFloat(getComputedStyle(document.documentElement).zoom)||1;
+      var wr=widget.getBoundingClientRect(), r=el.getBoundingClientRect();
+      tip.textContent=text;
+      tip.classList.add('show');
+      var tw=tip.offsetWidth, th=tip.offsetHeight;
+      var left=(r.left-wr.left+r.width/2)/z-tw/2;
+      left=Math.max(8,Math.min(left,widget.offsetWidth-tw-8));
+      var top=(r.bottom-wr.top)/z+7;
+      if(top+th>widget.offsetHeight-8)top=(r.top-wr.top)/z-th-7;
+      tip.style.left=Math.round(left)+'px';
+      tip.style.top=Math.round(top)+'px';
+    }
+    document.querySelectorAll('[title]').forEach(function(el){
+      var t=el.getAttribute('title');
+      if(t){
+        el.setAttribute('data-tip',t);
+        if(!el.textContent.trim())el.setAttribute('aria-label',t);
+        el.removeAttribute('title');
+      }
+      el.addEventListener('mouseenter',function(){
+        hide();owner=el;
+        timer=setTimeout(function(){if(owner===el)show(el)},220);
+      });
+      el.addEventListener('mouseleave',hide);
+      el.addEventListener('mousedown',hide);
+    });
+    document.addEventListener('click',hide);
+  })();
 
   // ===== 与原生窗口通信（WebView2）；普通浏览器里静默降级 =====
   function nativeMsg(m){
@@ -678,6 +736,12 @@
     }catch(e){}
     return false;
   }
+  var ISSUE_URL='https://github.com/Zorrocybertech/desktop-countdown/issues/new';
+  $('feedbackBtn').addEventListener('click',function(){
+    if(!nativeMsg({type:'openUrl',url:ISSUE_URL})){
+      window.open(ISSUE_URL,'_blank','noopener');
+    }
+  });
   $('winClose').addEventListener('click',function(){nativeMsg({type:'close'})});
   $('winMin').addEventListener('click',function(){nativeMsg({type:'min'})});
   $('setupClose').addEventListener('click',function(){nativeMsg({type:'close'})});

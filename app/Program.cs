@@ -23,7 +23,7 @@ static class Program
 
 internal sealed class CountdownForm : Form
 {
-    private const string AppVersion = "1.3";
+    private const string AppVersion = "1.4";
     private const string Repo = "Zorrocybertech/desktop-countdown";
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RunValueName = "DesktopCountdown";
@@ -44,6 +44,7 @@ internal sealed class CountdownForm : Form
 
     private readonly WebView2 _webView;
     private readonly NotifyIcon _tray;
+    private TrayMenuForm? _trayMenu;
     private readonly bool _startMinimized;
     private bool _allowClose;
     private bool _webReady;
@@ -54,7 +55,10 @@ internal sealed class CountdownForm : Form
 
     // 原生标题栏拖动：让 Windows DWM 直接平移窗口，避免逐帧 postMessage 造成滞后与阴影抖动
     private const uint WM_NCLBUTTONDOWN = 0x00A1;
+    private const uint WM_WINDOWPOSCHANGING = 0x0046;
     private const int HTCAPTION = 2;
+    private const int SnapThreshold = 18;    // 期望位置距屏幕边缘多少像素内短暂磁吸
+    private const int ReleaseThreshold = 28; // 脱离后离该边缘多远才允许重新吸附
 
     [DllImport("user32.dll")]
     private static extern bool ReleaseCapture();
@@ -67,6 +71,24 @@ internal sealed class CountdownForm : Form
 
     [StructLayout(LayoutKind.Sequential)]
     private struct POINT { public int X; public int Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WINDOWPOS
+    {
+        public IntPtr hwnd;
+        public IntPtr hwndInsertAfter;
+        public int x;
+        public int y;
+        public int cx;
+        public int cy;
+        public uint flags;
+    }
+
+    private bool _dragging;
+    // 拖动起点与短暂磁吸状态：吸附只在边缘带内生效，光标拖出即自然脱离，不使用锁
+    private Point _dragStartCursor, _dragStartWindow;
+    private readonly HashSet<int> _releasedEdgesX = new(), _releasedEdgesY = new(); // 本轮拖动中刚脱离的边缘线
+    private int _activeEdgeX = int.MinValue, _activeEdgeY = int.MinValue;           // 当前吸附到的边缘线
 
     public CountdownForm(bool startMinimized)
     {
@@ -98,12 +120,12 @@ internal sealed class CountdownForm : Form
             Visible = true
         };
         _tray.DoubleClick += (_, _) => RestoreFromTray();
-        var trayMenu = new ContextMenuStrip();
-        trayMenu.Items.Add("显示窗口", null, (_, _) => RestoreFromTray());
-        trayMenu.Items.Add("检查更新", null, async (_, _) => await CheckForUpdateAsync(force: true));
-        trayMenu.Items.Add(new ToolStripSeparator());
-        trayMenu.Items.Add("退出", null, (_, _) => ExitApp());
-        _tray.ContextMenuStrip = trayMenu;
+        // 自定义同风格托盘右键菜单（替代系统白色 ContextMenuStrip）
+        _tray.MouseClick += (_, e) =>
+        {
+            if (e.Button != MouseButtons.Right) return;
+            ShowTrayMenu();
+        };
 
         if (_startMinimized) WindowState = FormWindowState.Minimized;
 
@@ -127,6 +149,29 @@ internal sealed class CountdownForm : Form
         WindowState = FormWindowState.Normal;
         PlaceAtBottomRight();
         Activate();
+    }
+
+    // 在托盘图标附近弹出与程序同风格的深色圆角菜单
+    private void ShowTrayMenu()
+    {
+        if (!IsHandleCreated || IsDisposed) return;
+        // 关闭已打开的旧菜单，避免重复弹出叠加
+        _trayMenu?.Close();
+        var menu = new TrayMenuForm(
+            RestoreFromTray,
+            () => _ = CheckForUpdateAsync(force: true),
+            ExitApp);
+        _trayMenu = menu;
+        menu.FormClosed += (_, _) => { if (ReferenceEquals(_trayMenu, menu)) _trayMenu = null; };
+        var cursor = Cursor.Position;
+        var wa = Screen.FromPoint(cursor).WorkingArea;
+        int x = Math.Clamp(cursor.X - menu.Width / 2, wa.Left + 4, Math.Max(wa.Left + 4, wa.Right - menu.Width - 4));
+        int y = Math.Clamp(cursor.Y - menu.Height - 6, wa.Top + 4, Math.Max(wa.Top + 4, wa.Bottom - menu.Height - 4));
+        menu.Location = new Point(x, y);
+        var filter = new OutsideClickFilter(menu);
+        menu.FormClosed += (_, _) => Application.RemoveMessageFilter(filter);
+        Application.AddMessageFilter(filter);
+        menu.ShowFade();
     }
 
     private void ExitApp()
@@ -185,6 +230,110 @@ internal sealed class CountdownForm : Form
         Location = new Point(Math.Max(wa.Left, x), Math.Max(wa.Top, y));
     }
 
+    // 所有屏幕工作区的联合外接矩形：跨屏拖动时允许在屏幕之间自由通行，只限制最外圈
+    private static Rectangle GetCombinedWorkingArea()
+    {
+        var rect = Rectangle.Empty;
+        foreach (var s in Screen.AllScreens)
+            rect = rect.IsEmpty ? s.WorkingArea : Rectangle.Union(rect, s.WorkingArea);
+        return rect;
+    }
+
+    // 收集所有屏幕在该轴上的边缘线（含屏幕分界线与多屏最外圈），去重排序
+    private static int[] CollectEdges(bool vertical, Rectangle outer)
+    {
+        var lines = new HashSet<int>();
+        foreach (var s in Screen.AllScreens)
+        {
+            var wa = s.WorkingArea;
+            if (vertical) { lines.Add(wa.Left); lines.Add(wa.Right); }
+            else { lines.Add(wa.Top); lines.Add(wa.Bottom); }
+        }
+        if (vertical) { lines.Add(outer.Left); lines.Add(outer.Right); }
+        else { lines.Add(outer.Top); lines.Add(outer.Bottom); }
+        var arr = lines.ToArray();
+        Array.Sort(arr);
+        return arr;
+    }
+
+    // 单轴短暂磁吸：仅当期望位置落在边缘线 ±SnapThreshold 内才贴合；光标拖出该带即自然跟手，
+    // 没有锁定状态，因此绝不会「吸上后拖不动」。刚脱离的边缘线短暂抑制重吸，避免跨屏时被拉回。
+    private static int SnapAxis(int desired, int size, int[] edges, int outerMin, int outerMax,
+        HashSet<int> released, int activeEdge, out int newActiveEdge)
+    {
+        if (activeEdge != int.MinValue &&
+            Math.Abs(desired - activeEdge) > SnapThreshold &&
+            Math.Abs(desired + size - activeEdge) > SnapThreshold)
+        {
+            released.Add(activeEdge);
+            activeEdge = int.MinValue;
+        }
+        foreach (var e in released.ToArray())
+            if (Math.Abs(desired - e) > ReleaseThreshold &&
+                Math.Abs(desired + size - e) > ReleaseThreshold)
+                released.Remove(e);
+
+        int best = SnapThreshold + 1, snapped = desired, hit = int.MinValue;
+        foreach (int e in edges)
+        {
+            if (released.Contains(e)) continue;
+            int d1 = Math.Abs(desired - e);        // 窗口前缘贴线
+            int d2 = Math.Abs(desired + size - e); // 窗口后缘贴线
+            if (d1 < best) { best = d1; snapped = e; hit = e; }
+            if (d2 < best) { best = d2; snapped = e - size; hit = e; }
+        }
+        if (best <= SnapThreshold)
+        {
+            newActiveEdge = hit;
+            return snapped;
+        }
+        newActiveEdge = int.MinValue;
+        return Math.Clamp(desired, outerMin, Math.Max(outerMin, outerMax - size));
+    }
+
+    // 按光标 1:1 期望位置做边缘短暂磁吸，并禁止窗口被拖出多屏可见区域
+    private void ApplyDragSnap(int desiredX, int desiredY, out int x, out int y)
+    {
+        var outer = GetCombinedWorkingArea();
+        var edgesX = CollectEdges(true, outer);
+        var edgesY = CollectEdges(false, outer);
+        int ax = _activeEdgeX, ay = _activeEdgeY;
+        x = SnapAxis(desiredX, Width, edgesX, outer.Left, outer.Right, _releasedEdgesX, ax, out ax);
+        y = SnapAxis(desiredY, Height, edgesY, outer.Top, outer.Bottom, _releasedEdgesY, ay, out ay);
+        _activeEdgeX = ax;
+        _activeEdgeY = ay;
+    }
+
+    // 拖动过程中根据光标位移计算位置，做短暂吸附并防止窗口被拖出多屏可见区域
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == WM_WINDOWPOSCHANGING && _dragging && WindowState == FormWindowState.Normal
+            && m.LParam != IntPtr.Zero)
+        {
+            var wp = Marshal.PtrToStructure<WINDOWPOS>(m.LParam);
+            const uint SWP_NOMOVE = 0x0002;
+            if ((wp.flags & SWP_NOMOVE) == 0)
+            {
+                var cursor = Cursor.Position;
+                int desiredX = _dragStartWindow.X + (cursor.X - _dragStartCursor.X);
+                int desiredY = _dragStartWindow.Y + (cursor.Y - _dragStartCursor.Y);
+                ApplyDragSnap(desiredX, desiredY, out int x, out int y);
+                int w = Width, h = Height;
+
+                // 阻止系统拖动时触发 Aero Snap 改变窗口尺寸
+                if (x != wp.x || y != wp.y || wp.cx != w || wp.cy != h)
+                {
+                    wp.x = x;
+                    wp.y = y;
+                    wp.cx = w;
+                    wp.cy = h;
+                    Marshal.StructureToPtr(wp, m.LParam, false);
+                }
+            }
+        }
+        base.WndProc(ref m);
+    }
+
     private void CountdownForm_Shown(object? sender, EventArgs e)
     {
         // 最小化启动时不要因为定位而闪现/还原
@@ -214,7 +363,14 @@ internal sealed class CountdownForm : Form
                     ReleaseCapture();
                     GetCursorPos(out var pt);
                     var lParam = (IntPtr)((pt.Y << 16) | (pt.X & 0xFFFF));
-                    SendMessage(Handle, WM_NCLBUTTONDOWN, (IntPtr)HTCAPTION, lParam);
+                    _dragStartCursor = new Point(pt.X, pt.Y);
+                    _dragStartWindow = Location;
+                    _releasedEdgesX.Clear();
+                    _releasedEdgesY.Clear();
+                    _activeEdgeX = _activeEdgeY = int.MinValue;
+                    _dragging = true;
+                    try { SendMessage(Handle, WM_NCLBUTTONDOWN, (IntPtr)HTCAPTION, lParam); }
+                    finally { _dragging = false; }
                 }));
                 return;
             }
@@ -570,5 +726,228 @@ internal sealed class CountdownForm : Form
             MessageBox.Show("启动失败：" + ex.Message, "倒计时",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+}
+
+// 与程序同风格的深色圆角托盘菜单，替代系统白色右键菜单
+internal sealed class TrayMenuForm : Form
+{
+    private const int W = 168, H = 132, Radius = 14;
+    private static readonly string[] Labels = { "显示窗口", "检查更新", "退出" };
+    private static readonly int[] ItemTop = { 8, 42, 88 };
+    private const int ItemH = 34;
+    private readonly Action[] _actions;
+    private readonly System.Windows.Forms.Timer _fade;
+    private readonly long _openedAt = Environment.TickCount64;
+    private LowLevelMouseProc? _hookProc;
+    private IntPtr _hook;
+    private int _hover = -1;
+
+    private const int WH_MOUSE_LL = 14;
+    private const int WM_LBUTTONDOWN = 0x0201;
+    private const int WM_RBUTTONDOWN = 0x0204;
+    private delegate IntPtr LowLevelMouseProc(int nCode, IntPtr wParam, IntPtr lParam);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct HookPoint { public int X; public int Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MSLLHOOKSTRUCT
+    {
+        public HookPoint pt;
+        public uint mouseData;
+        public uint flags;
+        public uint time;
+        public IntPtr dwExtraInfo;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelMouseProc lpfn, IntPtr hMod, uint dwThreadId);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool UnhookWindowsHookEx(IntPtr hHook);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr CallNextHookEx(IntPtr hHook, int nCode, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Auto)]
+    private static extern IntPtr GetModuleHandle(string? lpModuleName);
+
+    public TrayMenuForm(Action onShow, Action onUpdate, Action onExit)
+    {
+        _actions = new[] { onShow, onUpdate, onExit };
+        FormBorderStyle = FormBorderStyle.None;
+        ShowInTaskbar = false;
+        StartPosition = FormStartPosition.Manual;
+        // 置顶弹出，确保程序在后台时也能显示在其它窗口与任务栏之上
+        TopMost = true;
+        BackColor = Color.FromArgb(11, 16, 32);
+        ClientSize = new Size(W, H);
+        DoubleBuffered = true;
+        // 用 Region 裁圆角，避免透明背景在部分 WinForms 环境下抛异常
+        Region = new Region(RoundedRect(0, 0, W, H, Radius));
+
+        _fade = new System.Windows.Forms.Timer { Interval = 12 };
+        _fade.Tick += (_, _) =>
+        {
+            Opacity = Math.Min(1.0, Opacity + 0.18);
+            if (Opacity >= 1.0) _fade.Stop();
+        };
+        MouseMove += (_, e) =>
+        {
+            int idx = HitTest(e.Location);
+            if (idx != _hover) { _hover = idx; Invalidate(); }
+        };
+        MouseLeave += (_, _) => { _hover = -1; Invalidate(); };
+        MouseClick += (_, e) =>
+        {
+            int idx = HitTest(e.Location);
+            Close();
+            if (idx >= 0 && idx < _actions.Length) _actions[idx]();
+        };
+        KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) Close(); };
+    }
+
+    public void ShowFade()
+    {
+        Opacity = 0.15;
+        Show();
+        _fade.Start();
+        // 安装低级鼠标钩子：只在真正按下菜单外的鼠标时收起，不依赖焦点或按键轮询
+        _hookProc = OnGlobalMouseDown;
+        _hook = SetWindowsHookEx(WH_MOUSE_LL, _hookProc, GetModuleHandle(null), 0);
+    }
+
+    protected override bool ShowWithoutActivation => true;
+
+    private IntPtr OnGlobalMouseDown(int nCode, IntPtr wParam, IntPtr lParam)
+    {
+        if (nCode >= 0 && lParam != IntPtr.Zero &&
+            (wParam == (IntPtr)WM_LBUTTONDOWN || wParam == (IntPtr)WM_RBUTTONDOWN))
+        {
+            var data = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
+            if (Environment.TickCount64 - _openedAt > 200 && !IsDisposed && Visible)
+            {
+                var p = new Point(data.pt.X, data.pt.Y);
+                if (!Bounds.Contains(p))
+                {
+                    try { BeginInvoke(new Action(Close)); } catch { }
+                }
+            }
+        }
+        return CallNextHookEx(IntPtr.Zero, nCode, wParam, lParam);
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        _fade.Stop();
+        if (_hook != IntPtr.Zero)
+        {
+            UnhookWindowsHookEx(_hook);
+            _hook = IntPtr.Zero;
+        }
+        _hookProc = null;
+        base.OnFormClosed(e);
+    }
+
+    private static int HitTest(Point p)
+    {
+        if (p.X < 0 || p.X > W) return -1;
+        for (int i = 0; i < ItemTop.Length; i++)
+            if (p.Y >= ItemTop[i] && p.Y < ItemTop[i] + ItemH) return i;
+        return -1;
+    }
+
+    private static GraphicsPath RoundedRect(float x, float y, float w, float h, float r)
+    {
+        var path = new GraphicsPath();
+        path.AddArc(x, y, r * 2, r * 2, 180, 90);
+        path.AddArc(x + w - r * 2, y, r * 2, r * 2, 270, 90);
+        path.AddArc(x + w - r * 2, y + h - r * 2, r * 2, r * 2, 0, 90);
+        path.AddArc(x, y + h - r * 2, r * 2, r * 2, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+        // 卡片渐变底（呼应程序 --bg1 / --bg2）
+        using (var bg = new LinearGradientBrush(new Point(0, 0), new Point(W, H),
+                   Color.FromArgb(255, 17, 26, 53), Color.FromArgb(255, 11, 16, 32)))
+            g.FillRectangle(bg, 0, 0, W, H);
+        using (var border = new Pen(Color.FromArgb(62, 140, 175, 255), 1f))
+            g.DrawPath(border, RoundedRect(0.5f, 0.5f, W - 1, H - 1, Radius - 0.5f));
+
+        // 顶部柔光
+        using (var glow = new LinearGradientBrush(new Point(0, 0), new Point(0, 40),
+                   Color.FromArgb(28, 91, 108, 255), Color.FromArgb(0, 91, 108, 255)))
+            g.FillRectangle(glow, 0, 0, W, 40);
+
+        using var font = new Font("Microsoft YaHei UI", 10.5f);
+        for (int i = 0; i < Labels.Length; i++)
+        {
+            int top = ItemTop[i];
+            if (i == _hover)
+            {
+                using var hp = RoundedRect(6, top, W - 12, ItemH, 10);
+                using var hg = new LinearGradientBrush(new Point(6, top), new Point(W - 6, top + ItemH),
+                    i == 2 ? Color.FromArgb(70, 255, 110, 130) : Color.FromArgb(85, 91, 108, 255),
+                    i == 2 ? Color.FromArgb(45, 220, 70, 100) : Color.FromArgb(55, 34, 211, 238));
+                g.FillPath(hg, hp);
+            }
+            DrawItemIcon(g, i, 20, top + ItemH / 2f,
+                i == 2 ? Color.FromArgb(255, 255, 165, 178) : Color.FromArgb(235, 232, 240, 255));
+            using var brush = new SolidBrush(i == 2 ? Color.FromArgb(255, 255, 170, 182) : Color.FromArgb(255, 242, 245, 255));
+            g.DrawString(Labels[i], font, brush, 38, top + (ItemH - 18) / 2f);
+        }
+
+        using (var sep = new Pen(Color.FromArgb(42, 255, 255, 255), 1f))
+            g.DrawLine(sep, 12, 81, W - 12, 81);
+    }
+
+    private static void DrawItemIcon(Graphics g, int index, float cx, float cy, Color color)
+    {
+        using var pen = new Pen(color, 1.5f);
+        using var brush = new SolidBrush(color);
+        switch (index)
+        {
+            case 0: // 显示窗口：圆角方框 + 右下小点
+                using (var p = RoundedRect(cx - 6, cy - 6, 12, 12, 2.5f)) g.DrawPath(pen, p);
+                g.FillEllipse(brush, cx + 3, cy + 3, 2.5f, 2.5f);
+                break;
+            case 1: // 检查更新：圆弧 + 箭头
+                g.DrawArc(pen, cx - 6, cy - 6, 12, 12, 35, 285);
+                g.FillPolygon(brush, new[] {
+                    new PointF(cx + 5, cy - 6), new PointF(cx + 8, cy - 2), new PointF(cx + 2, cy - 2) });
+                break;
+            case 2: // 退出：电源符号
+                g.DrawArc(pen, cx - 5.5f, cy - 5.5f, 11, 11, 135, 270);
+                g.DrawLine(pen, cx, cy - 7f, cx, cy - 1f);
+                break;
+        }
+    }
+}
+
+// 点击菜单外部时自动收起
+internal sealed class OutsideClickFilter : IMessageFilter
+{
+    private readonly Form _menu;
+    private readonly long _openedAt = Environment.TickCount64;
+    public OutsideClickFilter(Form menu) => _menu = menu;
+
+    public bool PreFilterMessage(ref Message m)
+    {
+        if (m.Msg is 0x0201 or 0x0204 or 0x00A1) // WM_LBUTTONDOWN / WM_RBUTTONDOWN / WM_NCLBUTTONDOWN
+        {
+            if (Environment.TickCount64 - _openedAt < 220) return false;
+            if (!_menu.IsDisposed && _menu.Visible && !_menu.Bounds.Contains(Cursor.Position))
+                _menu.Close();
+        }
+        return false;
     }
 }

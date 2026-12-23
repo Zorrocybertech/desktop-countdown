@@ -1,6 +1,6 @@
 ; 桌面倒计时 - Inno Setup 安装脚本
 #define MyAppName "桌面倒计时"
-#define MyAppVersion "1.1"
+#define MyAppVersion "1.2"
 #define MyAppPublisher "Zorrocybertech"
 #define MyAppExeName "桌面倒计时.exe"
 #define MyAppId "{{6F3A8C21-9D4E-4B7A-8E12-5C9F0A1D3E77}"
@@ -15,7 +15,7 @@ DefaultGroupName={#MyAppName}
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName}
 OutputDir=.
-OutputBaseFilename=桌面倒计时_安装包_v1.1
+OutputBaseFilename=桌面倒计时_安装包_v1.2
 SetupIconFile=source\countdown.ico
 Compression=lzma2/max
 SolidCompression=yes

@@ -128,24 +128,35 @@
   }
   .btn:hover{background:rgba(255,255,255,.13)}
 
-  /* 首次设置下班时间 */
+  /* 设置面板：独立完整页面，盖住首页顶栏 */
   .setup{
-    position:absolute;inset:0;z-index:10;display:none;flex-direction:column;
-    align-items:center;justify-content:center;text-align:center;padding:20px;
-    background:rgba(8,12,26,.94);border-radius:22px
+    position:absolute;inset:0;z-index:25;display:none;flex-direction:column;
+    padding:20px 22px 18px;text-align:left;
+    background:linear-gradient(150deg,var(--bg1),var(--bg2));border-radius:22px
   }
   .setup.show{display:flex}
-  .setup h2{font-size:17px;font-weight:700;margin-bottom:6px}
-  .setup p{font-size:11px;color:var(--sub);line-height:1.6;margin-bottom:14px}
-  .setup input[type=time]{
-    width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--accent);
-    background:rgba(255,255,255,.07);color:var(--txt);font-size:20px;font-weight:700;
-    text-align:center;outline:none;font-family:inherit;color-scheme:dark;margin-bottom:16px
+  .setup-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .setup-title{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;letter-spacing:.06em;color:var(--txt)}
+  .setup-ico{
+    width:24px;height:24px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+    background:rgba(108,140,255,.16);border:1px solid rgba(108,140,255,.35);font-size:13px
   }
+  .setup-content{flex:1;display:flex;flex-direction:column}
+  .field-label{font-size:11px;color:var(--sub);margin-bottom:7px;letter-spacing:.05em}
+  .setup input[type=time]{
+    width:100%;padding:10px 12px;border-radius:11px;border:1px solid var(--accent);
+    background:rgba(255,255,255,.06);color:var(--txt);font-size:22px;font-weight:700;
+    text-align:center;outline:none;font-family:inherit;color-scheme:dark;letter-spacing:.04em
+  }
+  .setup-hint{font-size:10.5px;color:var(--sub);line-height:1.5;margin:8px 2px 12px;min-height:15px}
   .setting-row{
     display:flex;align-items:center;justify-content:space-between;width:100%;
-    font-size:12px;color:var(--sub);margin-bottom:14px;cursor:pointer
+    padding:10px 12px;margin-bottom:9px;border-radius:11px;
+    background:rgba(255,255,255,.05);border:1px solid var(--card-brd);
+    font-size:12px;color:var(--txt);cursor:pointer;transition:.2s;text-align:left;font-family:inherit
   }
+  .setting-row:hover{background:rgba(255,255,255,.1)}
+  .setting-row .row-value{font-size:11px;color:var(--sub)}
   .setting-row input[type=checkbox]{
     appearance:none;-webkit-appearance:none;width:34px;height:18px;border-radius:10px;
     background:rgba(255,255,255,.16);border:1px solid var(--card-brd);position:relative;
@@ -157,8 +168,10 @@
   }
   .setting-row input[type=checkbox]:checked{background:var(--accent)}
   .setting-row input[type=checkbox]:checked::after{transform:translateX(16px)}
-  .setup-actions{display:flex;gap:9px;width:100%}
+  .setup-actions{display:flex;gap:9px;width:100%;margin-top:auto}
   .setup-actions .btn{flex:1}
+  .btn.primary{background:linear-gradient(135deg,var(--glow1),var(--accent));border-color:transparent;color:#fff}
+  .btn.primary:hover{filter:brightness(1.12)}
 
   /* 完成庆祝 */
   .done{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;
@@ -168,7 +181,30 @@
   .done .msg{color:var(--sub);margin-top:10px;font-size:14px;line-height:1.6}
   .done .btn{flex:none;width:170px;margin-top:22px;font-size:13px}
   @keyframes pop{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
-  #confetti{position:absolute;inset:0;pointer-events:none;z-index:6}
+  #confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
+
+  /* 更新确认 / 下载进度 / 轻提示 */
+  .update-panel{
+    position:absolute;inset:0;z-index:28;display:none;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;padding:20px;
+    background:rgba(8,12,26,.96);border-radius:22px
+  }
+  .update-panel.show{display:flex}
+  .update-panel h2{font-size:17px;font-weight:700;margin-bottom:8px}
+  .update-panel p{font-size:12px;color:var(--sub);line-height:1.6;margin-bottom:16px}
+  .update-panel .actions{display:flex;gap:9px;width:100%}
+  .update-panel .actions .btn{flex:1}
+  .dl-wrap{display:none;width:100%}
+  .dl-bar{height:8px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden}
+  .dl-fill{height:100%;width:0%;border-radius:6px;background:linear-gradient(90deg,var(--glow1),var(--glow2));transition:width .2s}
+  .dl-text{font-size:11px;color:var(--sub);margin-top:8px}
+  .toast{
+    position:absolute;left:24px;right:24px;bottom:22px;z-index:30;display:none;
+    justify-content:center;padding:8px 12px;border-radius:10px;
+    background:rgba(12,18,38,.96);border:1px solid var(--card-brd);
+    font-size:12px;color:var(--txt);box-shadow:0 10px 24px rgba(0,0,0,.5)
+  }
+  .toast.show{display:flex}
 </style>
 </head>
 <body>
@@ -213,18 +249,31 @@
       <div class="ticks"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
     </div>
 
-    <!-- 设置下班时间 -->
+    <!-- 设置面板 -->
     <div class="setup" id="setup">
-      <h2>设置下班时间</h2>
-      <p id="setupHint">请输入下班时间（时:分）<br>确认后不再询问；选择否将使用默认 17:40，下次打开继续询问</p>
-      <input type="time" id="setupTime" value="17:40">
-      <label class="setting-row">
-        <span>开机自动启动</span>
-        <input type="checkbox" id="autoStartToggle">
-      </label>
+      <div class="setup-top">
+        <div class="setup-title"><span class="setup-ico">⚙</span><span>设置</span></div>
+        <div class="macdots">
+          <button class="macdot min" id="setupMin" title="最小化"></button>
+          <button class="macdot close" id="setupClose" title="关闭"></button>
+        </div>
+      </div>
+      <div class="setup-content">
+        <div class="field-label">下班时间</div>
+        <input type="time" id="setupTime" value="17:40">
+        <p class="setup-hint" id="setupHint">设置每天的下班时间，到点提醒</p>
+        <label class="setting-row">
+          <span>开机自动启动</span>
+          <input type="checkbox" id="autoStartToggle">
+        </label>
+        <button class="setting-row" id="checkUpdateBtn">
+          <span>检查更新</span>
+          <span class="row-value" id="appVersion">v1.2</span>
+        </button>
+      </div>
       <div class="setup-actions">
-        <button class="btn" id="setupNo">否</button>
-        <button class="btn" id="setupYes">确认</button>
+        <button class="btn" id="setupNo">取消</button>
+        <button class="btn primary" id="setupYes">保存</button>
       </div>
     </div>
 
@@ -234,6 +283,21 @@
       <div class="msg" id="doneMsg">目标时刻已经到了</div>
       <button class="btn" id="doneBack">继续倒计时</button>
     </div>
+
+    <!-- 更新确认 / 下载进度 -->
+    <div class="update-panel" id="updatePanel">
+      <h2 id="upTitle">发现新版本</h2>
+      <p id="upDesc"></p>
+      <div class="dl-wrap" id="dlWrap">
+        <div class="dl-bar"><div class="dl-fill" id="dlFill"></div></div>
+        <div class="dl-text" id="dlText">正在下载…</div>
+      </div>
+      <div class="actions" id="upActions">
+        <button class="btn" id="upCancel">取消</button>
+        <button class="btn" id="upConfirm">确认更新</button>
+      </div>
+    </div>
+    <div class="toast" id="toast"></div>
     <canvas id="confetti"></canvas>
   </div>
 
@@ -385,7 +449,7 @@
     $('setupTime').value=state.mode==='daily'?(state.hms||DEFAULT_HMS):toHMS(state.target);
     $('setupNo').textContent=fromFirstRun?'否':'取消';
     $('setupYes').textContent=fromFirstRun?'确认':'保存';
-    $('setupHint').style.display=fromFirstRun?'':'none';
+    $('setupHint').textContent=fromFirstRun?'设置每天的下班时间，到点提醒':'修改后从明天起按新时间倒计时';
     $('setup').classList.add('show');
   }
   $('setupYes').addEventListener('click',function(){
@@ -415,18 +479,68 @@
   }
   $('winClose').addEventListener('click',function(){nativeMsg({type:'close'})});
   $('winMin').addEventListener('click',function(){nativeMsg({type:'min'})});
+  $('setupClose').addEventListener('click',function(){nativeMsg({type:'close'})});
+  $('setupMin').addEventListener('click',function(){nativeMsg({type:'min'})});
 
-  // 自动更新：宿主检查到新版本时调用，显示徽标；点击后用系统浏览器打开 Release 页
-  var updateUrl='';
-  window.showUpdateAvailable=function(tag,url){
-    updateUrl=url||'';
+  // 版本号：由宿主推送，普通浏览器里用 HTML 里的默认值
+  window.setAppVersion=function(v){if(v)$('appVersion').textContent='v'+v};
+
+  // ===== 自动更新：确认面板 + 可视化下载进度 =====
+  var updateInfo=null,toastTimer=null;
+  function showToast(msg){
+    $('toast').textContent=msg;
+    $('toast').classList.add('show');
+    if(toastTimer)clearTimeout(toastTimer);
+    toastTimer=setTimeout(function(){$('toast').classList.remove('show')},2500);
+  }
+  window.showToast=showToast;
+  window.showNoUpdate=function(){showToast('当前已是最新版本')};
+
+  function showUpdatePanel(){
+    if(!updateInfo)return;
+    $('upTitle').textContent='发现新版本 '+updateInfo.tag;
+    $('upDesc').textContent='点击“确认更新”后将直接下载安装包，下载完成后自动启动安装。';
+    $('upConfirm').textContent='确认更新';
+    $('dlWrap').style.display='none';
+    $('upActions').style.display='flex';
+    $('updatePanel').classList.add('show');
+  }
+  // 宿主调用：tag、安装包直链、是否自动弹出确认面板
+  window.showUpdateAvailable=function(tag,assetUrl,autoShow){
+    updateInfo={tag:tag,url:assetUrl||''};
     $('updateBadge').textContent='新版本 '+tag;
     $('updateBadge').style.display='inline-flex';
+    if(autoShow)showUpdatePanel();
   };
   $('updateBadge').addEventListener('click',function(e){
     e.stopPropagation();
-    if(updateUrl) nativeMsg({type:'openUrl',url:updateUrl});
+    showUpdatePanel();
   });
+  $('checkUpdateBtn').addEventListener('click',function(){nativeMsg({type:'checkUpdate'})});
+  $('upCancel').addEventListener('click',function(){
+    $('updatePanel').classList.remove('show');
+  });
+  $('upConfirm').addEventListener('click',function(){
+    if(!updateInfo||!updateInfo.url){showToast('暂未找到安装包地址');return}
+    $('upActions').style.display='none';
+    $('dlWrap').style.display='block';
+    $('upTitle').textContent='正在下载更新';
+    $('upDesc').textContent='下载完成后将自动启动安装程序';
+    $('dlFill').style.width='0%';
+    $('dlText').textContent='正在连接…';
+    nativeMsg({type:'downloadUpdate',url:updateInfo.url});
+  });
+  window.updateDownloadProgress=function(pct,text){
+    $('dlFill').style.width=pct+'%';
+    $('dlText').textContent=text||('正在下载… '+pct+'%');
+  };
+  window.updateDownloadFailed=function(msg){
+    $('upTitle').textContent='下载失败';
+    $('upDesc').textContent=msg||'请稍后重试';
+    $('dlWrap').style.display='none';
+    $('upActions').style.display='flex';
+    $('upConfirm').textContent='重试';
+  };
 
   // 开机自启：状态由宿主推送，切换时写入/删除注册表 Run 项
   var autoStartEnabled=false;
@@ -438,14 +552,17 @@
     nativeMsg({type:'setAutoStart',enabled:this.checked});
   });
 
-  // 顶栏空白处按住拖动窗口（无边框窗口需自行实现拖动）
-  var topEl=document.querySelector('.top'),dragging=false,lastX=0,lastY=0;
-  topEl.addEventListener('mousedown',function(e){
-    if(e.target.closest('button')||e.target.closest('.macdots')||e.target.closest('#updateBadge'))return;
+  // 顶栏空白处按住拖动窗口（无边框窗口需自行实现拖动）；设置面板头部同样可拖动
+  var topEl=document.querySelector('.top'),setupTopEl=document.querySelector('.setup-top');
+  var dragging=false,lastX=0,lastY=0;
+  function startDrag(e){
+    if(e.target.closest('button')||e.target.closest('.macdots')||e.target.closest('#updateBadge')||e.target.closest('#updatePanel')||e.target.closest('#toast'))return;
     if(e.button!==0)return;
     dragging=true;lastX=e.clientX;lastY=e.clientY;
     e.preventDefault();
-  });
+  }
+  topEl.addEventListener('mousedown',startDrag);
+  setupTopEl.addEventListener('mousedown',startDrag);
   window.addEventListener('mousemove',function(e){
     if(!dragging)return;
     var dx=e.clientX-lastX,dy=e.clientY-lastY;
@@ -476,14 +593,13 @@
   function launchConfetti(){
     sizeConf();parts=[];
     var colors=['#5b6cff','#22d3ee','#ff5f9e','#ffb547','#38ef7d','#a56bff'];
-    for(var i=0;i<140;i++){
-      parts.push({x:Math.random()*conf.width,y:-Math.random()*conf.height,
+    for(var i=0;i<180;i++){
+      parts.push({x:Math.random()*conf.width,y:Math.random()*conf.height-conf.height*.35,
         w:6+Math.random()*6,h:8+Math.random()*8,
         vy:2+Math.random()*3,vx:(Math.random()-.5)*2,
         r:Math.random()*6,vr:(Math.random()-.5)*.3,c:colors[i%colors.length]});
     }
-    if(confTimer)clearInterval(confTimer);
-    confTimer=setInterval(function(){
+    function drawConfetti(){
       cx.clearRect(0,0,conf.width,conf.height);
       var alive=0;
       parts.forEach(function(p){
@@ -493,7 +609,10 @@
         cx.fillStyle=p.c;cx.fillRect(-p.w/2,-p.h/2,p.w,p.h);cx.restore();
       });
       if(!alive){clearInterval(confTimer);confTimer=null;cx.clearRect(0,0,conf.width,conf.height)}
-    },30);
+    }
+    if(confTimer)clearInterval(confTimer);
+    drawConfetti();
+    confTimer=setInterval(drawConfetti,30);
   }
 
   // 星空

@@ -22,7 +22,7 @@ static class Program
 
 internal sealed class CountdownForm : Form
 {
-    private const string AppVersion = "1.1";
+    private const string AppVersion = "1.2";
     private const string Repo = "Zorrocybertech/desktop-countdown";
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RunValueName = "DesktopCountdown";
@@ -32,10 +32,13 @@ internal sealed class CountdownForm : Form
         "DesktopCountdown", "last-update-check.txt");
 
     private static readonly HttpClient _http = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
+    private static readonly HttpClient _downloadHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+    private static string _pendingUpdateTag = "";
 
     static CountdownForm()
     {
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("desktop-countdown/" + AppVersion);
+        _downloadHttp.DefaultRequestHeaders.UserAgent.ParseAdd("desktop-countdown/" + AppVersion);
     }
 
     private readonly WebView2 _webView;
@@ -227,6 +230,20 @@ internal sealed class CountdownForm : Form
                 return;
             }
 
+            if (type == "checkUpdate")
+            {
+                BeginInvoke(new Action(async () => { await CheckForUpdateAsync(force: true); }));
+                return;
+            }
+
+            if (type == "downloadUpdate")
+            {
+                var url = root.GetProperty("url").GetString();
+                if (!string.IsNullOrEmpty(url))
+                    _ = Task.Run(() => DownloadUpdateAsync(url!));
+                return;
+            }
+
             BeginInvoke(new Action(() =>
             {
                 switch (type)
@@ -281,7 +298,7 @@ internal sealed class CountdownForm : Form
         catch { }
     }
 
-    // ===== 自动更新检查（提醒式：自动检查，用户点击后用浏览器打开 Release 页） =====
+    // ===== 自动更新：检查 Release，发现新版后由用户确认下载安装（不跳转 Release 页） =====
     private async Task CheckForUpdateAsync(bool force = false)
     {
         try
@@ -293,16 +310,130 @@ internal sealed class CountdownForm : Form
 
             using var doc = JsonDocument.Parse(json);
             var tag = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
-            var url = doc.RootElement.GetProperty("html_url").GetString() ?? "";
-            if (!string.IsNullOrEmpty(tag) && IsNewer(tag, AppVersion) && !string.IsNullOrEmpty(url))
+
+            // 从 Release assets 中找到安装包直链
+            var assetUrl = "";
+            if (doc.RootElement.TryGetProperty("assets", out var assets))
             {
+                foreach (var asset in assets.EnumerateArray())
+                {
+                    var name = asset.GetProperty("name").GetString() ?? "";
+                    if (name.StartsWith("desktop-countdown-setup-", StringComparison.OrdinalIgnoreCase)
+                        && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                    {
+                        assetUrl = asset.GetProperty("browser_download_url").GetString() ?? "";
+                        break;
+                    }
+                }
+            }
+
+            if (!string.IsNullOrEmpty(tag) && IsNewer(tag, AppVersion))
+            {
+                _pendingUpdateTag = tag;
+                var auto = force ? "true" : "false";
                 var script = "window.showUpdateAvailable(" +
                              JsonSerializer.Serialize(tag) + "," +
-                             JsonSerializer.Serialize(url) + ");";
+                             JsonSerializer.Serialize(assetUrl) + "," + auto + ");";
                 await _webView.ExecuteScriptAsync(script);
+            }
+            else if (force)
+            {
+                await _webView.ExecuteScriptAsync("window.showNoUpdate();");
             }
         }
         catch { /* 离线或接口失败时静默 */ }
+    }
+
+    private void ReportDownloadProgress(int pct, string text)
+    {
+        try
+        {
+            if (IsDisposed) return;
+            BeginInvoke(new Action(() =>
+            {
+                try
+                {
+                    _ = _webView.ExecuteScriptAsync("window.updateDownloadProgress(" + pct + "," +
+                        JsonSerializer.Serialize(text) + ");");
+                }
+                catch { }
+            }));
+        }
+        catch { }
+    }
+
+    private void ReportDownloadFailed(string msg)
+    {
+        try
+        {
+            if (IsDisposed) return;
+            BeginInvoke(new Action(() =>
+            {
+                try
+                {
+                    _ = _webView.ExecuteScriptAsync("window.updateDownloadFailed(" +
+                        JsonSerializer.Serialize(msg) + ");");
+                }
+                catch { }
+            }));
+        }
+        catch { }
+    }
+
+    private async Task DownloadUpdateAsync(string url)
+    {
+        try
+        {
+            var tag = string.IsNullOrEmpty(_pendingUpdateTag) ? "latest" : _pendingUpdateTag;
+            var path = Path.Combine(Path.GetTempPath(), "desktop-countdown-setup-" + tag + ".exe");
+            ReportDownloadProgress(0, "正在连接…");
+
+            long readTotal = 0;
+            using (var response = await _downloadHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead))
+            {
+                response.EnsureSuccessStatusCode();
+                var total = response.Content.Headers.ContentLength ?? 0;
+                await using var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true);
+                await using var stream = await response.Content.ReadAsStreamAsync();
+                var buffer = new byte[81920];
+                var lastPct = -1;
+                while (true)
+                {
+                    var read = await stream.ReadAsync(buffer);
+                    if (read == 0) break;
+                    await fs.WriteAsync(buffer.AsMemory(0, read));
+                    readTotal += read;
+                    if (total > 0)
+                    {
+                        var pct = (int)Math.Min(100, readTotal * 100 / total);
+                        if (pct != lastPct && (pct - lastPct >= 2 || pct == 100))
+                        {
+                            lastPct = pct;
+                            ReportDownloadProgress(pct, "正在下载… " + pct + "%");
+                        }
+                    }
+                }
+                await fs.FlushAsync();
+            }
+
+            if (readTotal < 1024 * 1024) throw new Exception("下载文件过小，请重试");
+            var sig = new byte[2];
+            using (var check = File.OpenRead(path))
+            {
+                if (check.Read(sig, 0, 2) != 2) throw new Exception("下载文件不完整");
+            }
+            if (sig[0] != (byte)'M' || sig[1] != (byte)'Z') throw new Exception("下载文件不是有效的安装程序");
+
+            ReportDownloadProgress(100, "下载完成，正在启动安装…");
+            await Task.Delay(400);
+            _allowClose = true;
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            BeginInvoke(new Action(() => Close()));
+        }
+        catch (Exception ex)
+        {
+            ReportDownloadFailed(ex.Message);
+        }
     }
 
     private static bool ShouldCheckUpdate()
@@ -394,7 +525,8 @@ internal sealed class CountdownForm : Form
             _webView.CoreWebView2.NavigationCompleted += async (_, args) =>
             {
                 if (!args.IsSuccess) return;
-                // 把注册表中的自启状态推送给设置面板开关
+                // 把版本号与注册表中的自启状态推送给设置面板
+                await _webView.ExecuteScriptAsync("window.setAppVersion(" + JsonSerializer.Serialize(AppVersion) + ");");
                 var autoStart = IsAutoStartEnabled() ? "true" : "false";
                 await _webView.ExecuteScriptAsync("window.setAutoStartState(" + autoStart + ");");
                 await CheckForUpdateAsync();

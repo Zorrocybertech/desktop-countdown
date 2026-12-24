@@ -52,7 +52,7 @@ static class Program
 
 internal sealed class CountdownForm : Form
 {
-    private const string AppVersion = "2.0";
+    private const string AppVersion = "2.0.1";
     private const string Repo = "Zorrocybertech/desktop-countdown";
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RunValueName = "DesktopCountdown";

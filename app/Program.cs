@@ -52,7 +52,7 @@ static class Program
 
 internal sealed class CountdownForm : Form
 {
-    private const string AppVersion = "1.7";
+    private const string AppVersion = "1.8";
     private const string Repo = "Zorrocybertech/desktop-countdown";
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RunValueName = "DesktopCountdown";
@@ -99,6 +99,12 @@ internal sealed class CountdownForm : Form
     [DllImport("user32.dll")]
     private static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
 
+    // 关闭系统最小化/最大化过渡动画：网页端已有平滑收起动画，
+    // 禁用系统自带的窗口过渡可避免最小化时出现黑色阴影拖影
+    private const int DWMWA_TRANSITIONS_FORCEDISABLE = 3;
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+
     [StructLayout(LayoutKind.Sequential)]
     private struct POINT { public int X; public int Y; }
 
@@ -127,6 +133,7 @@ internal sealed class CountdownForm : Form
         Text = "倒计时";
         StartPosition = FormStartPosition.Manual;
         FormBorderStyle = FormBorderStyle.None;
+        BackColor = Color.FromArgb(11, 16, 32); // 与默认主题底色一致，避免缩放/最小化露出黑底
         ShowInTaskbar = true;
         ClientSize = new Size(WinW, WinH);
         AutoScaleMode = AutoScaleMode.None;
@@ -168,7 +175,7 @@ internal sealed class CountdownForm : Form
         {
             Dock = DockStyle.Fill,
             Margin = Padding.Empty,
-            DefaultBackgroundColor = Color.Transparent
+            DefaultBackgroundColor = Color.FromArgb(11, 16, 32)
         };
         Controls.Add(_webView);
     }
@@ -179,6 +186,7 @@ internal sealed class CountdownForm : Form
         WindowState = FormWindowState.Normal;
         PlaceAtBottomRight();
         Activate();
+        try { _ = _webView.ExecuteScriptAsync("window.onResume && window.onResume();"); } catch { }
     }
 
     // 在托盘图标附近弹出与程序同风格的深色圆角菜单
@@ -794,6 +802,9 @@ internal sealed class CountdownForm : Form
         {
             // 句柄已创建，这里再设一次，避免 WinForms 在 Show 时把构造阶段的最小化状态还原
             if (_startMinimized) WindowState = FormWindowState.Minimized;
+            int disableTransitions = 1;
+            try { DwmSetWindowAttribute(Handle, DWMWA_TRANSITIONS_FORCEDISABLE, ref disableTransitions, sizeof(int)); }
+            catch { }
 
             var baseDir = AppContext.BaseDirectory;
             var htmlPath = Path.Combine(baseDir, "countdown.html");

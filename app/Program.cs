@@ -52,7 +52,7 @@ static class Program
 
 internal sealed class CountdownForm : Form
 {
-    private const string AppVersion = "1.8";
+    private const string AppVersion = "2.0";
     private const string Repo = "Zorrocybertech/desktop-countdown";
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RunValueName = "DesktopCountdown";
@@ -81,7 +81,7 @@ internal sealed class CountdownForm : Form
 
     // 窗口尺寸（与 HTML 卡片一致，无边框）
     private const int WinW = 364;
-    private const int WinH = 271;
+    private const int WinH = 305;
 
     // 原生标题栏拖动：让 Windows DWM 直接平移窗口，避免逐帧 postMessage 造成滞后与阴影抖动
     private const uint WM_NCLBUTTONDOWN = 0x00A1;
@@ -471,8 +471,8 @@ internal sealed class CountdownForm : Form
                 {
                     try
                     {
-                        // 3 秒缓冲：给出系统关机提示，也允许用户用 shutdown /a 撤销
-                        var p = Process.Start(new ProcessStartInfo("shutdown", "/s /t 3")
+                        // 10 秒缓冲：给出系统关机提示，也允许用户用 shutdown /a 撤销
+                        var p = Process.Start(new ProcessStartInfo("shutdown", "/s /t 10")
                         {
                             UseShellExecute = false,
                             CreateNoWindow = true
@@ -848,7 +848,7 @@ internal sealed class CountdownForm : Form
 // 与程序同风格的深色圆角托盘菜单，替代系统白色右键菜单
 internal sealed class TrayMenuForm : Form
 {
-    private const int W = 168, H = 132, Radius = 14;
+    private const int W = 168, H = 142, Radius = 14;
     private static readonly string[] Labels = { "显示窗口", "检查更新", "退出" };
     private static readonly int[] ItemTop = { 8, 42, 88 };
     private const int ItemH = 34;

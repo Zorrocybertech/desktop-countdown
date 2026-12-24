@@ -19,9 +19,9 @@
   }
   *{box-sizing:border-box;margin:0;padding:0}
   /* 使用主题色的元素统一加渐变，覆盖背景/文字/边框/阴影 */
-  body,.widget,.blob,.dot,.theme-pop,.target .cal,
+  body,.widget,.blob,.dot,.target .cal,
   .unit,.unit::after,.num,.lab,.lab b,.progress-meta,.track,.fill,.ticks,
-  .setup,.setup-ico,.field-label,.setup input[type=time],
+  .setup,.setup-ico,.field-label,.setup input[type=time],.about-card,
   .done,.update-panel,.dl-bar,.dl-fill,.dl-text,.toast,.close-card,.shutdown-card{
     transition:background .4s ease,background-color .4s ease,color .4s ease,
                border-color .4s ease,box-shadow .4s ease,text-shadow .4s ease
@@ -51,12 +51,12 @@
     box-shadow:inset 0 0 0 1px var(--card-brd),inset 0 1px 0 rgba(255,255,255,.08);
   }
   /* 页面/弹窗切换：淡入淡出 + 轻微缩放，避免生硬跳变 */
-  .setup,.done,.update-panel,.close-dialog,.shutdown-dialog,.theme-pop,.toast{
+  .setup,.done,.update-panel,.close-dialog,.shutdown-dialog,.toast{
     opacity:0;visibility:hidden;pointer-events:none;transform:scale(.97);
     transition:opacity .26s ease,transform .26s cubic-bezier(.2,.9,.3,1),visibility 0s linear .26s,
                background .4s ease,border-color .4s ease,box-shadow .4s ease,color .4s ease
   }
-  .setup.show,.done.show,.update-panel.show,.close-dialog.show,.shutdown-dialog.show,.theme-pop.show,.toast.show{
+  .setup.show,.done.show,.update-panel.show,.close-dialog.show,.shutdown-dialog.show,.toast.show{
     opacity:1;visibility:visible;pointer-events:auto;transform:none;
     transition:opacity .26s ease,transform .26s cubic-bezier(.2,.9,.3,1),visibility 0s,
                background .4s ease,border-color .4s ease,box-shadow .4s ease,color .4s ease
@@ -94,7 +94,15 @@
   }
   .icobtn:hover{background:rgba(255,255,255,.12);color:var(--txt)}
   .icobtn svg{width:19px;height:19px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-  #resetBtn svg{width:20px;height:20px}
+  /* 顶栏模式切换按钮：文字胶囊，显示可切换到的目标模式 */
+  .mode-btn{
+    height:32px;padding:0 11px;border-radius:10px;border:1px solid rgba(108,140,255,.42);
+    background:linear-gradient(135deg,rgba(108,140,255,.22),rgba(34,211,238,.10));
+    color:var(--txt);font-size:11.5px;font-weight:700;letter-spacing:.02em;
+    cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:5px;transition:.2s;font-family:inherit
+  }
+  .mode-btn:hover{background:linear-gradient(135deg,rgba(108,140,255,.36),rgba(34,211,238,.18));border-color:rgba(108,140,255,.7)}
+  .mode-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
   /* 窗口按钮：右上角最小化/关闭，符合 Windows 习惯（最小化在左、关闭在右） */
   .macdots{display:flex;align-items:center;gap:13px;margin-left:auto}
@@ -114,14 +122,14 @@
   .macdot.min::after{content:"−"}
   .macdot.close::after{content:"×"}
 
-  /* 主题弹出 */
-  .theme-pop{
-    position:absolute;top:44px;right:24px;z-index:8;
-    display:flex;align-items:center;gap:10px;padding:10px 12px;
-    transform:translateY(-8px) scale(.96);
-    background:rgba(12,18,38,.96);border:1px solid var(--card-brd);border-radius:14px;
-    box-shadow:0 14px 34px rgba(0,0,0,.5)
+  /* 设置页内的主题色块 */
+  .theme-row{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:10px 13px;border-radius:12px;
+    background:rgba(255,255,255,.05);border:1px solid var(--card-brd)
   }
+  .theme-row .theme-label{font-size:13px;color:var(--txt)}
+  .theme-swatches{display:flex;align-items:center;gap:9px}
   .sw{width:24px;height:24px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:.2s}
   .sw:hover{transform:scale(1.14)}
   .sw.sel{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.15)}
@@ -139,6 +147,7 @@
   .target:hover{background:linear-gradient(90deg,rgba(108,140,255,.30),rgba(34,211,238,.14));border-color:rgba(108,140,255,.65)}
   .target .cal{opacity:1;font-size:15px;color:var(--glow2)}
   .target .edit-hint{margin-left:auto;font-size:13px;opacity:.75;white-space:nowrap}
+  .setup-hint{font-size:11px;color:var(--sub);line-height:1.5;text-align:center;padding:0 4px}
   .target-input{
     display:none;width:100%;padding:7px 10px;border-radius:10px;border:1px solid var(--accent);
     background:rgba(255,255,255,.07);color:var(--txt);font-size:14px;outline:none;font-family:inherit;
@@ -211,7 +220,7 @@
   .time-grid input[type=time]::-webkit-calendar-picker-indicator{right:9px;width:15px;height:15px}
   .setting-row{
     display:flex;align-items:center;justify-content:space-between;width:100%;
-    padding:11px 13px;border-radius:12px;
+    padding:9px 13px;border-radius:12px;
     background:rgba(255,255,255,.05);border:1px solid var(--card-brd);
     font-size:13px;color:var(--txt);cursor:pointer;transition:.2s;text-align:left;font-family:inherit
   }
@@ -228,7 +237,33 @@
   }
   .setting-row input[type=checkbox]:checked{background:var(--accent)}
   .setting-row input[type=checkbox]:checked::after{transform:translateX(16px)}
-  .author{text-align:right;font-size:10.5px;color:var(--sub);opacity:.8;letter-spacing:.03em;padding-right:2px}
+  /* 设置页底部：问题反馈 + 作者署名整合为一张卡片 */
+  .about-card{
+    display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border-radius:12px;
+    background:linear-gradient(135deg,rgba(108,140,255,.11),rgba(34,211,238,.05));
+    border:1px solid var(--card-brd);color:var(--txt);cursor:pointer;
+    transition:background .2s,border-color .2s,transform .2s;text-align:left;font-family:inherit
+  }
+  .about-card:hover{background:linear-gradient(135deg,rgba(108,140,255,.22),rgba(34,211,238,.11));border-color:rgba(108,140,255,.48)}
+  .about-ico{
+    width:28px;height:28px;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;
+    background:rgba(108,140,255,.18);border:1px solid rgba(108,140,255,.35);color:var(--txt)
+  }
+  .about-ico svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .about-txt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+  .about-txt b{font-size:12.5px;font-weight:600;letter-spacing:.02em}
+  .about-txt small{font-size:10px;color:var(--sub);letter-spacing:.03em}
+  .about-arrow{width:14px;height:14px;stroke:var(--sub);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  /* 首次启动欢迎页 */
+  .welcome-ico{
+    width:56px;height:56px;margin:0 auto;border-radius:18px;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(135deg,var(--glow1),var(--glow2));
+    box-shadow:0 0 28px rgba(108,140,255,.35),inset 0 1px 0 rgba(255,255,255,.35)
+  }
+  .welcome-ico svg{width:28px;height:28px;stroke:#fff;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .welcome-content{justify-content:center;align-items:center;text-align:center;gap:12px}
+  .welcome-title{font-size:18px;font-weight:800;letter-spacing:.04em}
+  .welcome-desc{font-size:12px;color:var(--sub);line-height:1.7;max-width:280px}
   .setup-actions{display:flex;gap:10px;width:100%}
   .setup-actions .btn{flex:1;padding:10px;font-size:13.5px}
   .btn.primary{background:linear-gradient(135deg,var(--glow1),var(--accent));border-color:transparent;color:#fff}
@@ -394,22 +429,13 @@
     <div class="top">
       <div class="brand"><span class="dot"></span><span>Countdown</span><span class="update-badge" id="updateBadge" title="发现新版本，点击查看">新版本</span></div>
       <div class="icons">
+        <button class="mode-btn" id="modeBtn" title="进入专业模式设置"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h4M8 16h8"/></svg><span id="modeBtnText">专业模式</span></button>
         <button class="icobtn" id="resetBtn" title="设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.23 9.65L22.01 10.05L22.01 13.95L19.23 14.35L18.77 15.45L20.46 17.70L17.70 20.46L15.45 18.77L14.35 19.23L13.95 22.01L10.05 22.01L9.65 19.23L8.55 18.77L6.30 20.46L3.54 17.70L5.23 15.45L4.77 14.35L1.99 13.95L1.99 10.05L4.77 9.65L5.23 8.55L3.54 6.30L6.30 3.54L8.55 5.23L9.65 4.77L10.05 1.99L13.95 1.99L14.35 4.77L15.45 5.23L17.70 3.54L20.46 6.30L18.77 8.55Z"/><circle cx="12" cy="12" r="3.1"/></svg></button>
-        <button class="icobtn" id="restoreBtn" title="重置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 11.5a7.5 7.5 0 1 1 2.2 5.3"/><path d="M4.5 6.5v5h5"/></svg></button>
-        <button class="icobtn" id="feedbackBtn" title="问题反馈（GitHub Issues）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.3 2.4c-.7.25-1 .8-1 1.5v.3"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></svg></button>
-        <button class="icobtn" id="themeBtn" title="主题"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4 4.2L6 5.4L3.4 7.8L5.5 10.4L7.5 9.2V19.5Q7.5 20.5 8.5 20.5H15.5Q16.5 20.5 16.5 19.5V9.2L18.5 10.4L20.6 7.8L18 5.4L15.6 4.2C14.8 5.5 13.5 6.2 12 6.2C10.5 6.2 9.2 5.5 8.4 4.2Z"/></svg></button>
         <div class="macdots" id="macdots">
           <button class="macdot min" id="winMin" title="最小化"></button>
           <button class="macdot close" id="winClose" title="关闭"></button>
         </div>
       </div>
-    </div>
-    <div class="theme-pop" id="themePop">
-      <div class="sw sel" data-theme="aurora" style="background:linear-gradient(135deg,#5b6cff,#22d3ee)"></div>
-      <div class="sw" data-theme="sunset" style="background:linear-gradient(135deg,#ff7a59,#ffb547)"></div>
-      <div class="sw" data-theme="forest" style="background:linear-gradient(135deg,#11998e,#38ef7d)"></div>
-      <div class="sw" data-theme="candy" style="background:linear-gradient(135deg,#ff5f9e,#a56bff)"></div>
-      <div class="sw" data-theme="mono" style="background:linear-gradient(135deg,#4b5563,#9ca3af)"></div>
     </div>
 
     <div class="target" id="targetRow" title="点击修改">
@@ -430,7 +456,7 @@
       <div class="ticks"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
     </div>
 
-    <!-- 设置面板 -->
+    <!-- 设置面板（主题、重置、自启、更新、反馈与署名） -->
     <div class="setup" id="setup">
       <div class="setup-top">
         <div class="setup-title"><span class="setup-ico">⚙</span><span>设置</span></div>
@@ -440,25 +466,33 @@
         </div>
       </div>
       <div class="setup-content">
-        <div class="time-grid">
-          <div>
-            <div class="field-label">上班时间</div>
-            <input type="time" id="setupStart" value="00:00">
-          </div>
-          <div>
-            <div class="field-label">下班时间</div>
-            <input type="time" id="setupEnd" value="00:00">
+        <div class="theme-row">
+          <span class="theme-label">主题配色</span>
+          <div class="theme-swatches">
+            <div class="sw sel" data-theme="aurora" style="background:linear-gradient(135deg,#5b6cff,#22d3ee)"></div>
+            <div class="sw" data-theme="sunset" style="background:linear-gradient(135deg,#ff7a59,#ffb547)"></div>
+            <div class="sw" data-theme="forest" style="background:linear-gradient(135deg,#11998e,#38ef7d)"></div>
+            <div class="sw" data-theme="candy" style="background:linear-gradient(135deg,#ff5f9e,#a56bff)"></div>
+            <div class="sw" data-theme="mono" style="background:linear-gradient(135deg,#4b5563,#9ca3af)"></div>
           </div>
         </div>
+        <button class="setting-row" id="restoreBtn">
+          <span>恢复初始设置</span>
+          <span class="row-value">重置 ↺</span>
+        </button>
         <label class="setting-row">
           <span>开机自动启动</span>
           <input type="checkbox" id="autoStartToggle">
         </label>
         <button class="setting-row" id="checkUpdateBtn">
           <span>检查更新</span>
-          <span class="row-value" id="appVersion">v1.7</span>
+          <span class="row-value" id="appVersion">v2.0</span>
         </button>
-        <div class="author" title="GitHub: Zorrocybertech">by Zorrocybertech</div>
+        <button class="about-card" id="feedbackBtn" title="前往 GitHub 提交问题反馈">
+          <span class="about-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.3 2.4c-.7.25-1 .8-1 1.5v.3"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></svg></span>
+          <span class="about-txt"><b>问题反馈</b><small>by Zorrocybertech · GitHub</small></span>
+          <svg class="about-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4L10 14"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+        </button>
       </div>
       <div class="setup-actions">
         <button class="btn" id="setupNo">取消</button>
@@ -466,10 +500,66 @@
       </div>
     </div>
 
+    <!-- 首次启动欢迎页：询问是否设置专业模式 -->
+    <div class="setup" id="welcomeSetup">
+      <div class="setup-top">
+        <div class="setup-title"><span class="setup-ico">◷</span><span>欢迎使用</span></div>
+        <div class="macdots">
+          <button class="macdot min" id="welcomeMin" title="最小化"></button>
+          <button class="macdot close" id="welcomeClose" title="关闭"></button>
+        </div>
+      </div>
+      <div class="setup-content welcome-content">
+        <div class="welcome-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h4M8 16h8"/></svg></div>
+        <div class="welcome-title">是否设置专业模式？</div>
+        <div class="welcome-desc">专业模式可按上班、午餐、午休、下班依次倒计时。<br>选择「否」进入简易模式，只需设置目标时间。</div>
+      </div>
+      <div class="setup-actions">
+        <button class="btn" id="welcomeNo">否，进入简易模式</button>
+        <button class="btn primary" id="welcomeYes">是，设置专业模式</button>
+      </div>
+    </div>
+
+    <!-- 专业模式设置：上班、午餐、午休、下班依次倒计时 -->
+    <div class="setup" id="workSetup">
+      <div class="setup-top">
+        <div class="setup-title"><span class="setup-ico">▦</span><span>专业模式设置</span></div>
+        <div class="macdots">
+          <button class="macdot min" id="workMin" title="最小化"></button>
+          <button class="macdot close" id="workClose" title="关闭"></button>
+        </div>
+      </div>
+      <div class="setup-content">
+        <div class="time-grid">
+          <div>
+            <div class="field-label">上班时间</div>
+            <input type="time" id="workStart" value="00:00">
+          </div>
+          <div>
+            <div class="field-label">午餐时间</div>
+            <input type="time" id="workLunch" value="00:00">
+          </div>
+          <div>
+            <div class="field-label">午休时间</div>
+            <input type="time" id="workNap" value="00:00">
+          </div>
+          <div>
+            <div class="field-label">下班时间</div>
+            <input type="time" id="workEnd" value="00:00">
+          </div>
+        </div>
+        <div class="setup-hint">依次执行「距午餐 → 距午休 → 距下班」倒计时，到达各时间时提示</div>
+      </div>
+      <div class="setup-actions">
+        <button class="btn" id="workNo">取消</button>
+        <button class="btn primary" id="workYes">保存并启用</button>
+      </div>
+    </div>
+
     <!-- 计时到达 -->
     <div class="done" id="done">
       <div class="done-badge"><svg viewBox="0 0 32 32"><path d="M7 17l6 6L25 10"/></svg></div>
-      <h2>时间到！</h2>
+      <h2 id="doneTitle">时间到！</h2>
       <div class="done-sub" id="doneSub">下班时间到，辛苦了</div>
       <div class="done-time" id="doneTime">◷ 00:00</div>
       <div class="done-actions">
@@ -515,7 +605,7 @@
       <div class="shutdown-card">
         <div class="shutdown-ico">⏻</div>
         <h2>确认要关机吗？</h2>
-        <p>确认后将在 3 秒后关闭计算机，请先保存正在进行的工作。</p>
+        <p>确认后将在 10 秒后关闭计算机，请先保存正在进行的工作。</p>
         <div class="shutdown-actions">
           <button class="btn primary" id="shutdownCancel">取消</button>
           <button class="btn danger" id="shutdownConfirm">确认关机</button>
@@ -528,7 +618,7 @@
       <div class="shutdown-card">
         <div class="shutdown-ico">↺</div>
         <h2>确认要重置吗？</h2>
-        <p>将清除已设置的上班、下班与目标时间，恢复为 00:00:00 并重新进入首次设置。</p>
+        <p>将清除已设置的目标时间与专业模式时间，恢复初始状态并重新选择使用模式。</p>
         <div class="shutdown-actions">
           <button class="btn primary" id="resetCancel">取消</button>
           <button class="btn danger" id="resetConfirm">确认重置</button>
@@ -554,57 +644,71 @@
     mono:{bg1:'#0d0f14',bg2:'#161a22',glow1:'#4b5563',glow2:'#9ca3af',accent:'#8b93a3'}
   };
 
-  // 新用户默认全部为 00:00:00，不预设任何作息时间，需自行设置
-  var DEFAULT_START_HMS='00:00',DEFAULT_END_HMS='00:00',LEGACY_START_HMS='09:00';
+  // 新用户默认 00:00:00，不预设任何作息时间，需自行设置
+  var DEFAULT_HMS='00:00';
   function hmsToMinutes(hms){
     var p=String(hms||'').split(':');
     return (+p[0]||0)*60+(+p[1]||0);
   }
-  function hasWorkHours(){
-    return (state.hmsStart&&state.hmsStart!==DEFAULT_START_HMS)||(state.hms&&state.hms!==DEFAULT_END_HMS);
-  }
-  // 当天（或跨午夜时顺延一天）的上班 / 下班时间戳
-  function workRange(day){
-    var base=new Date(day.getFullYear(),day.getMonth(),day.getDate());
-    var start=base.getTime()+hmsToMinutes(state.hmsStart||DEFAULT_START_HMS)*60000;
-    var end=base.getTime()+hmsToMinutes(state.hms||DEFAULT_END_HMS)*60000;
-    if(end<=start)end+=86400000;
-    return {start:start,end:end};
-  }
-  var state={target:0,start:0,theme:'aurora',hms:DEFAULT_END_HMS,hmsStart:DEFAULT_START_HMS,mode:'daily'};
+  var state={
+    target:0,start:0,theme:'aurora',
+    mode:'once',workMode:false,
+    workTimes:{start:DEFAULT_HMS,lunch:DEFAULT_HMS,nap:DEFAULT_HMS,end:DEFAULT_HMS}
+  };
   try{
     var raw=localStorage.getItem(KEY);
     if(raw){var p=JSON.parse(raw);for(var k in p){if(p.hasOwnProperty(k))state[k]=p[k]}}
   }catch(e){}
-  // 兼容旧设置：原来只有「下班时间」，补上当时的默认上班时间 09:00，老用户进度不变
-  if(!state.hmsStart)state.hmsStart=state.hms?LEGACY_START_HMS:DEFAULT_START_HMS;
-  if(!state.hms)state.hms=DEFAULT_END_HMS;
-  var finished=false;
+  if(!state.workTimes)state.workTimes={start:DEFAULT_HMS,lunch:DEFAULT_HMS,nap:DEFAULT_HMS,end:DEFAULT_HMS};
+  state.mode='once';
+  // 过期的目标时间（如昨天设定的）不再在次日打开时显示「时间到」
+  if(state.target<=Date.now()){state.target=0;state.start=0}
+  // 百分比基准：设定目标时刻；缺失或异常时按目标时间前 24 小时推算
+  if(state.target>0&&!(state.start>0&&state.start<state.target&&state.target-state.start<=86400000*2)){
+    state.start=Date.now()<state.target?Date.now():state.target-86400000;
+  }
+  var finished=false,activeStage=-1,stageDay=new Date();
   var lastDayKey=new Date().toDateString();
-  // 每日模式：进度条与倒计时都以上下班时间为基准（start=上班，target=下班）
-  function syncDaily(){
-    if(state.mode==='daily'&&!hasWorkHours()){
-      state.start=0;state.target=0;finished=false;lastDayKey=new Date().toDateString();
-      $('done').classList.remove('show');
+  var STAGE_META=[
+    {name:'午餐',sub:'午餐时间到，先去吃饭吧'},
+    {name:'午休',sub:'午休时间到，稍作休息吧'},
+    {name:'下班',sub:'下班时间到，辛苦了'}
+  ];
+  function hasWorkSchedule(){
+    var t=state.workTimes||{};
+    return [t.start,t.lunch,t.nap,t.end].some(function(v){return v&&v!==DEFAULT_HMS});
+  }
+  // 专业模式的 3 段依次倒计时：上班→午餐、午餐→午休、午休→下班
+  function workStages(day){
+    var t=state.workTimes||{};
+    var base=new Date(day.getFullYear(),day.getMonth(),day.getDate()).getTime();
+    var pts=[t.start,t.lunch,t.nap,t.end].map(function(h){return base+hmsToMinutes(h)*60000});
+    return STAGE_META.map(function(m,i){return {name:m.name,sub:m.sub,start:pts[i],end:pts[i+1]}});
+  }
+  // 同步当前模式下的起止时间：专业模式跨天顺延到下一次；简易模式只维护目标时间
+  function syncSchedule(){
+    lastDayKey=new Date().toDateString();
+    finished=false;activeStage=-1;
+    $('done').classList.remove('show');
+    if(state.workMode){
+      if(!hasWorkSchedule()){state.start=0;state.target=0;return}
+      stageDay=new Date();
+      var stages=workStages(stageDay),idx=-1;
+      for(var i=0;i<stages.length;i++){if(Date.now()<stages[i].end){idx=i;break}}
+      if(idx<0){stageDay.setDate(stageDay.getDate()+1);stages=workStages(stageDay);idx=0}
+      activeStage=idx;
+      state.start=stages[idx].start;state.target=stages[idx].end;
       return;
     }
-    // 当天工作时间已结束（例如次日再打开程序）时顺延到下一天，
-    // 避免一启动就立刻判定「时间到」并停留在到达页
-    var day=new Date(),r=workRange(day);
-    if(r.end<=Date.now()){
-      day.setDate(day.getDate()+1);
-      r=workRange(day);
-    }
-    state.start=r.start;state.target=r.end;finished=false;
-    lastDayKey=new Date().toDateString();
-    $('done').classList.remove('show');
+    if(state.target<=Date.now()){state.target=0;state.start=0}
   }
-  // 过期的单次目标时间（如昨天点选的 17:40）不再在次日打开时显示「时间到」
-  if(state.mode==='once'&&state.target>0&&state.target<=Date.now()){
-    state.mode='daily';save();
-  }
-  if(state.mode!=='once') syncDaily();
+  syncSchedule();
   function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+  function updateModeBtn(){
+    var toPro=!state.workMode;
+    $('modeBtnText').textContent=toPro?'专业模式':'简易模式';
+    $('modeBtn').setAttribute('title',toPro?'进入专业模式设置':'切回简易模式');
+  }
 
   function applyTheme(name){
     var t=themes[name]||themes.aurora;
@@ -626,46 +730,59 @@
     return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
   }
 
-  function render(){
-    // 跨天时自动切到新一天的工作时间；单次目标若已过期也一并回到每日模式，
-    // 避免程序整夜未关时次日仍停留在「时间到」页
-    var dk=new Date().toDateString();
-    if(dk!==lastDayKey){
-      lastDayKey=dk;
-      if(state.mode==='once'&&state.target<=Date.now())state.mode='daily';
-      if(state.mode!=='once')syncDaily();
-      save();
-    }
-    // 未设置上下班时间（新用户默认 00:00:00）：保持全零，不触发「时间到」庆祝
-    if(state.mode!=='once'&&!hasWorkHours()){
-      $('targetText').textContent='目标时间：00:00:00';
-      $('d').textContent='00';$('h').textContent='00';$('m').textContent='00';$('s').textContent='00';
-      $('fill').style.width='100%';$('pPct').textContent='100%';
-      return;
-    }
-    $('targetText').textContent='目标时间：'+fmtDate(state.target);
-
-    var diff=state.target-Date.now();
+  function showZeros(label){
+    $('targetText').textContent=label;
+    $('d').textContent='00';$('h').textContent='00';$('m').textContent='00';$('s').textContent='00';
+    $('fill').style.width='100%';$('pPct').textContent='100%';
+  }
+  function showDiff(start,end){
+    var diff=end-Date.now();
     if(diff<=0){
       $('d').textContent='00';$('h').textContent='00';$('m').textContent='00';$('s').textContent='00';
       $('fill').style.width='0%';$('pPct').textContent='0%';
-      if(!finished&&!editingTarget){finished=true;celebrate()}
       return;
     }
-    finished=false;
     var days=Math.floor(diff/86400000);
     var hours=Math.floor(diff%86400000/3600000);
     var mins=Math.floor(diff%3600000/60000);
     var secs=Math.floor(diff%60000/1000);
     $('d').textContent=pad(days);$('h').textContent=pad(hours);
     $('m').textContent=pad(mins);$('s').textContent=pad(secs);
-
-    var total=state.target-state.start;
-    var passed=Date.now()-state.start;
-    var pct=total>0?Math.max(0,Math.min(100,passed/total*100)):0;
+    var total=end-start>0?end-start:86400000;
+    var passed=Math.max(0,Date.now()-start);
+    var pct=Math.max(0,Math.min(100,passed/total*100));
     var remain=100-pct;
     $('fill').style.width=remain.toFixed(1)+'%';
     $('pPct').textContent=Math.round(remain)+'%';
+  }
+  function render(){
+    // 跨天时重算当前模式，避免程序整夜未关时次日仍停留在「时间到」页
+    var dk=new Date().toDateString();
+    if(dk!==lastDayKey){syncSchedule();save()}
+    if(state.workMode){
+      if(!hasWorkSchedule()){showZeros('目标时间：00:00:00');return}
+      var stages=workStages(stageDay);
+      if(activeStage<0||activeStage>=stages.length){syncSchedule();stages=workStages(stageDay)}
+      var st=stages[activeStage];
+      var t=new Date(st.end);
+      $('targetText').textContent=st.name+'时间：'+pad(t.getHours())+':'+pad(t.getMinutes());
+      if(Date.now()>=st.end){
+        if(!finished&&!editingTarget){finished=true;celebrate(st)}
+        return;
+      }
+      finished=false;
+      showDiff(st.start,st.end);
+      return;
+    }
+    // 简易模式：只需设置目标时间，百分比由当前时间与目标时间计算
+    if(!state.target){showZeros('目标时间：00:00:00');return}
+    $('targetText').textContent='目标时间：'+fmtDate(state.target);
+    if(state.target-Date.now()<=0){
+      if(!finished&&!editingTarget){finished=true;celebrate()}
+      return;
+    }
+    finished=false;
+    showDiff(state.start,state.target);
   }
 
   // 目标时间：点击直接修改
@@ -696,6 +813,7 @@
     save();render();
   }
   $('targetRow').addEventListener('click',function(){
+    if(state.workMode){openWorkSetup();return}
     var inp=$('targetInput');
     if(inp.style.display==='block')return;
     $('targetRow').style.display='none';
@@ -722,76 +840,97 @@
   });
   $('targetInput').addEventListener('blur',commitTarget);
 
-  // 主题：首页弹出选择
-  $('themeBtn').addEventListener('click',function(e){
-    e.stopPropagation();
-    $('themePop').classList.toggle('show');
-  });
+  // ===== 主题设置：归入齿轮设置页，即时预览，取消可还原 =====
+  var openTheme=state.theme;
+  function openSettings(){
+    openTheme=state.theme;
+    $('setup').classList.add('show');
+  }
   document.querySelectorAll('.sw').forEach(function(sw){
     sw.addEventListener('click',function(){
       state.theme=this.getAttribute('data-theme');
       applyTheme(state.theme);save();
-      $('themePop').classList.remove('show');
     });
   });
-  document.addEventListener('click',function(e){
-    var pop=$('themePop');
-    if(pop.classList.contains('show') && !pop.contains(e.target) && e.target!==$('themeBtn') && !$('themeBtn').contains(e.target)){
-      pop.classList.remove('show');
-    }
-  });
-
-  function applySetupTime(){
-    var s=$('setupStart').value,e=$('setupEnd').value;
-    if(!s||!e)return false;
-    if(s===DEFAULT_START_HMS&&e===DEFAULT_END_HMS){
-      showToast('请先设置上下班时间');
-      return false;
-    }
-    state.hmsStart=s;state.hms=e;state.mode='daily';
-    syncDaily();save();render();
-    return true;
-  }
-  var setupMode='first';
-  function openSetup(fromFirstRun){
-    setupMode=fromFirstRun?'first':'edit';
-    $('setupStart').value=state.hmsStart||DEFAULT_START_HMS;
-    $('setupEnd').value=state.hms||DEFAULT_END_HMS;
-    $('setupNo').textContent=fromFirstRun?'否':'取消';
-    $('setupYes').textContent=fromFirstRun?'确认':'保存';
-    $('setup').classList.add('show');
-  }
-  $('setupYes').addEventListener('click',function(){
-    if(!applySetupTime())return;
-    try{localStorage.setItem(SETUP_KEY,'1')}catch(e){}
-    $('setup').classList.remove('show');
-  });
   $('setupNo').addEventListener('click',function(){
+    state.theme=openTheme;applyTheme(state.theme);save();
     $('setup').classList.remove('show');
-    if(setupMode==='first'){
-      state.hmsStart=DEFAULT_START_HMS;state.hms=DEFAULT_END_HMS;state.mode='daily';
-      syncDaily();save();render();
-    }
-    // 选「否」保持 00:00:00 未设置状态，之后可通过齿轮随时设置
-    // edit 模式为取消：仅关闭面板，不改动任何设置
   });
-  $('resetBtn').addEventListener('click',function(){openSetup(false)});
+  $('setupYes').addEventListener('click',function(){$('setup').classList.remove('show')});
+  $('resetBtn').addEventListener('click',openSettings);
 
-  // 重置：先确认，再清除本机作息设置，恢复新用户模式（默认 00:00:00 + 首次设置面板）
+  // ===== 首次启动欢迎页：询问是否设置专业模式 =====
+  function openWelcome(){$('welcomeSetup').classList.add('show')}
+  $('welcomeNo').addEventListener('click',function(){
+    try{localStorage.setItem(SETUP_KEY,'1')}catch(e){}
+    $('welcomeSetup').classList.remove('show');
+    render();
+  });
+  $('welcomeYes').addEventListener('click',function(){
+    $('welcomeSetup').classList.remove('show');
+    openWorkSetup(true);
+  });
+
+  // ===== 模式切换：简易 ↔ 专业 =====
+  $('modeBtn').addEventListener('click',function(){
+    if(state.workMode){
+      state.workMode=false;finished=false;
+      syncSchedule();save();render();updateModeBtn();
+      showToast('已切换到简易模式');
+    }else{
+      openWorkSetup(false);
+    }
+  });
+  var workSetupFirst=false;
+  function openWorkSetup(firstRun){
+    workSetupFirst=!!firstRun;
+    var t=state.workTimes||{};
+    $('workStart').value=t.start||DEFAULT_HMS;
+    $('workLunch').value=t.lunch||DEFAULT_HMS;
+    $('workNap').value=t.nap||DEFAULT_HMS;
+    $('workEnd').value=t.end||DEFAULT_HMS;
+    $('workNo').textContent=firstRun?'否，进入简易模式':'取消';
+    $('workSetup').classList.add('show');
+  }
+  $('workNo').addEventListener('click',function(){
+    $('workSetup').classList.remove('show');
+    if(workSetupFirst){
+      try{localStorage.setItem(SETUP_KEY,'1')}catch(e){}
+      render();
+    }
+  });
+  $('workYes').addEventListener('click',function(){
+    var s=$('workStart').value,l=$('workLunch').value,n=$('workNap').value,e=$('workEnd').value;
+    if(!s||!l||!n||!e){showToast('请填写全部四个时间');return}
+    if(!(hmsToMinutes(s)<hmsToMinutes(l)&&hmsToMinutes(l)<hmsToMinutes(n)&&hmsToMinutes(n)<hmsToMinutes(e))){
+      showToast('请按 上班 < 午餐 < 午休 < 下班 设置');return;
+    }
+    state.workTimes={start:s,lunch:l,nap:n,end:e};
+    state.workMode=true;state.mode='once';state.target=0;state.start=0;
+    try{localStorage.setItem(SETUP_KEY,'1')}catch(e){}
+    syncSchedule();save();render();updateModeBtn();
+    $('workSetup').classList.remove('show');
+    showToast('已切换到专业模式');
+  });
+
+  // 重置：设置页确认后清除本机时间与模式设置，恢复新用户欢迎页
   $('restoreBtn').addEventListener('click',function(){$('resetDialog').classList.add('show')});
   $('resetCancel').addEventListener('click',function(){$('resetDialog').classList.remove('show')});
   $('resetConfirm').addEventListener('click',function(){
     $('resetDialog').classList.remove('show');
     try{localStorage.removeItem(KEY);localStorage.removeItem(SETUP_KEY)}catch(e){}
-    state={target:0,start:0,theme:state.theme,hms:DEFAULT_END_HMS,hmsStart:DEFAULT_START_HMS,mode:'daily'};
+    state={target:0,start:0,theme:state.theme,mode:'once',workMode:false,
+           workTimes:{start:DEFAULT_HMS,lunch:DEFAULT_HMS,nap:DEFAULT_HMS,end:DEFAULT_HMS}};
     finished=false;
     if(confTimer){clearInterval(confTimer);confTimer=null;cx.clearRect(0,0,conf.width,conf.height)}
     $('done').classList.remove('show');
     $('shutdownDialog').classList.remove('show');
-    $('themePop').classList.remove('show');
-    render();
-    showToast('已重置，请重新设置上下班时间');
-    openSetup(true);
+    $('setup').classList.remove('show');
+    $('workSetup').classList.remove('show');
+    $('welcomeSetup').classList.remove('show');
+    syncSchedule();render();updateModeBtn();
+    showToast('已重置，请重新选择使用模式');
+    openWelcome();
   });
 
   // ===== 自绘悬停提示：Chromium/WebView2 的原生 title 在重复悬停相同内容时可能不再弹出 =====
@@ -847,7 +986,9 @@
   var ISSUE_URL='https://github.com/Zorrocybertech/desktop-countdown/issues/new';
   $('feedbackBtn').addEventListener('click',function(){openExternal(ISSUE_URL)});
   $('winClose').addEventListener('click',function(){nativeMsg({type:'close'})});
-  $('setupClose').addEventListener('click',function(){nativeMsg({type:'close'})});
+  ['setupClose','welcomeClose','workClose'].forEach(function(id){
+    $(id).addEventListener('click',function(){nativeMsg({type:'close'})});
+  });
   // 最小化：先播放收起动画，动画结束后再通知宿主真正最小化窗口
   var minimizing=false;
   function playMinimize(){
@@ -861,7 +1002,9 @@
     },220);
   }
   $('winMin').addEventListener('click',playMinimize);
-  $('setupMin').addEventListener('click',playMinimize);
+  ['setupMin','welcomeMin','workMin'].forEach(function(id){
+    $(id).addEventListener('click',playMinimize);
+  });
 
   // 版本号：由宿主推送，普通浏览器里用 HTML 里的默认值
   window.setAppVersion=function(v){if(v)$('appVersion').textContent='v'+v};
@@ -987,7 +1130,7 @@
   });
 
   // 顶栏空白处按住拖动窗口：交给 Windows 原生标题栏拖动，跟手且无阴影抖动；设置面板头部同样可拖动
-  var topEl=document.querySelector('.top'),setupTopEl=document.querySelector('.setup-top');
+  var topEl=document.querySelector('.top');
   function startDrag(e){
     if(e.target.closest('button')||e.target.closest('.macdots')||e.target.closest('#updateBadge')||e.target.closest('#updatePanel')||e.target.closest('#closeDialog')||e.target.closest('#toast'))return;
     if(e.button!==0)return;
@@ -995,25 +1138,30 @@
     nativeMsg({type:'dragStart'});
   }
   topEl.addEventListener('mousedown',startDrag);
-  setupTopEl.addEventListener('mousedown',startDrag);
+  document.querySelectorAll('.setup-top').forEach(function(el){el.addEventListener('mousedown',startDrag)});
 
-  function celebrate(){
+  function celebrate(st){
+    var isWork=state.workMode;
+    var isLast=!isWork||(st&&st.name==='下班');
+    $('doneTitle').textContent=isWork?st.name+'时间到':'时间到！';
+    $('doneSub').textContent=isWork?st.sub:(state.mode==='once'?'目标时间已到，辛苦了':'下班时间到，辛苦了');
     var t=new Date(state.target);
-    $('doneSub').textContent=state.mode==='once'?'目标时间已到，辛苦了':'下班时间到，辛苦了';
     $('doneTime').textContent='◷ '+pad(t.getHours())+':'+pad(t.getMinutes());
+    $('doneBack').textContent=isLast?'返回计时器':'继续下一段';
+    $('doneShutdown').style.display=isLast?'':'none';
     $('done').classList.remove('show');void $('done').offsetWidth;
     $('done').classList.add('show');
-    launchConfetti();
+    if(isLast)launchConfetti();
   }
   $('doneBack').addEventListener('click',function(){
-    state.mode='daily';
-    if(hasWorkHours()){
-      var day=new Date(),r=workRange(day);
-      if(r.end<=Date.now()){day.setDate(day.getDate()+1);r=workRange(day)}
-      state.start=r.start;state.target=r.end;finished=false;
-    }else{
-      syncDaily();
+    if(state.workMode&&activeStage>=0&&activeStage<2){
+      finished=false;
+      $('done').classList.remove('show');
+      syncSchedule();render();
+      return;
     }
+    state.mode='once';
+    syncSchedule();
     if(confTimer){clearInterval(confTimer);confTimer=null;cx.clearRect(0,0,conf.width,conf.height)}
     $('done').classList.remove('show');
     $('shutdownDialog').classList.remove('show');
@@ -1025,7 +1173,7 @@
   $('shutdownCancel').addEventListener('click',function(){$('shutdownDialog').classList.remove('show')});
   $('shutdownConfirm').addEventListener('click',function(){
     $('shutdownDialog').classList.remove('show');
-    if(nativeMsg({type:'shutdown'})) showToast('即将关机…');
+    if(nativeMsg({type:'shutdown'})) showToast('10 秒后关机…');
     else showToast('关机功能仅在桌面程序中可用');
   });
 
@@ -1077,10 +1225,11 @@
 
   window.addEventListener('resize',function(){sizeStars();sizeConf()});
   applyTheme(state.theme);
+  updateModeBtn();
   sizeStars();starLoop();render();
   var setupDone=false;
   try{setupDone=localStorage.getItem(SETUP_KEY)==='1'}catch(e){}
-  if(!setupDone)openSetup(true);
+  if(!setupDone)openWelcome();
   setInterval(render,1000);
   // 通知宿主页面已就绪（用于推送版本号/自启状态、启用应用内关闭确认）
   nativeMsg({type:'ready'});

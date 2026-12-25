@@ -46,13 +46,29 @@ static class Program
         ApplicationConfiguration.Initialize();
         RefreshExplorerIcons();
         var startMinimized = args.Any(a => string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase));
-        Application.Run(new CountdownForm(startMinimized));
+        var noSandboxFlag = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "DesktopCountdown", "wv2-no-sandbox.flag");
+        var noSandbox = args.Any(a => string.Equals(a, "--no-sandbox", StringComparison.OrdinalIgnoreCase));
+        if (!noSandbox && File.Exists(noSandboxFlag))
+        {
+            // 降级标记 30 天后自动失效，若系统 WebView2 已修复可恢复默认沙箱
+            try
+            {
+                if ((DateTime.Now - File.GetLastWriteTime(noSandboxFlag)).TotalDays > 30)
+                    File.Delete(noSandboxFlag);
+                else
+                    noSandbox = true;
+            }
+            catch { }
+        }
+        Application.Run(new CountdownForm(startMinimized, noSandbox));
     }
 }
 
 internal sealed class CountdownForm : Form
 {
-    private const string AppVersion = "2.0.1";
+    private const string AppVersion = "2.0.2";
     private const string Repo = "Zorrocybertech/desktop-countdown";
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RunValueName = "DesktopCountdown";
@@ -72,10 +88,12 @@ internal sealed class CountdownForm : Form
         _downloadHttp.DefaultRequestHeaders.UserAgent.ParseAdd("desktop-countdown/" + AppVersion);
     }
 
-    private readonly WebView2 _webView;
+    private WebView2 _webView;
     private readonly NotifyIcon _tray;
     private TrayMenuForm? _trayMenu;
     private readonly bool _startMinimized;
+    private bool _noSandbox;
+    private readonly System.Windows.Forms.Timer _readyWatchdog;
     private bool _allowClose;
     private bool _webReady;
 
@@ -86,6 +104,7 @@ internal sealed class CountdownForm : Form
     // 原生标题栏拖动：让 Windows DWM 直接平移窗口，避免逐帧 postMessage 造成滞后与阴影抖动
     private const uint WM_NCLBUTTONDOWN = 0x00A1;
     private const uint WM_WINDOWPOSCHANGING = 0x0046;
+    private const uint WM_SIZE = 0x0005;
     private const int HTCAPTION = 2;
     private const int SnapThreshold = 18;    // 期望位置距屏幕边缘多少像素内短暂磁吸
     private const int ReleaseThreshold = 28; // 脱离后离该边缘多远才允许重新吸附
@@ -125,10 +144,17 @@ internal sealed class CountdownForm : Form
     private Point _dragStartCursor, _dragStartWindow;
     private readonly HashSet<int> _releasedEdgesX = new(), _releasedEdgesY = new(); // 本轮拖动中刚脱离的边缘线
     private int _activeEdgeX = int.MinValue, _activeEdgeY = int.MinValue;           // 当前吸附到的边缘线
+    // 最小化淡出 / 恢复淡入：由宿主对整窗做透明度动画，避免只缩放网页时露出窗体深色底板形成黑影
+    private readonly System.Windows.Forms.Timer _minTimer;
+    private readonly System.Windows.Forms.Timer _restoreTimer;
+    private int _minStep;
+    private int _restoreStep;
+    private bool _wasMinimized;
 
-    public CountdownForm(bool startMinimized)
+    public CountdownForm(bool startMinimized, bool noSandbox)
     {
         _startMinimized = startMinimized;
+        _noSandbox = noSandbox;
 
         Text = "倒计时";
         StartPosition = FormStartPosition.Manual;
@@ -178,15 +204,98 @@ internal sealed class CountdownForm : Form
             DefaultBackgroundColor = Color.FromArgb(11, 16, 32)
         };
         Controls.Add(_webView);
+
+        _minTimer = new System.Windows.Forms.Timer { Interval = 16 };
+        _minTimer.Tick += MinimizeTick;
+        _restoreTimer = new System.Windows.Forms.Timer { Interval = 16 };
+        _restoreTimer.Tick += RestoreTick;
+
+        // 某些 WebView2 运行时/系统组合下 renderer 沙箱会静默失效（页面永远不 ready），
+        // 超时后在当前进程内以 --no-sandbox 重建 WebView2 并写降级标志；正常环境不触发。
+        _readyWatchdog = new System.Windows.Forms.Timer { Interval = 3500 };
+        _readyWatchdog.Tick += ReadyWatchdogTick;
     }
 
+    private void ReadyWatchdogTick(object? sender, EventArgs e)
+    {
+        _readyWatchdog.Stop();
+        if (_webReady || _noSandbox || IsDisposed) return;
+        try
+        {
+            var flag = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "DesktopCountdown", "wv2-no-sandbox.flag");
+            File.WriteAllText(flag, DateTime.Now.ToString("o"));
+        }
+        catch { }
+        _noSandbox = true;
+        _webReady = false;
+        try { Controls.Remove(_webView); _webView.Dispose(); } catch { }
+        var retry = new System.Windows.Forms.Timer { Interval = 800 };
+        retry.Tick += (_, _) =>
+        {
+            retry.Stop();
+            if (IsDisposed || !IsHandleCreated) return;
+            _webView = new WebView2
+            {
+                Dock = DockStyle.Fill,
+                Margin = Padding.Empty,
+                DefaultBackgroundColor = Color.FromArgb(11, 16, 32)
+            };
+            Controls.Add(_webView);
+            _ = LoadWebViewAsync();
+        };
+        retry.Start();
+    }
+
+    // 整窗淡出（约 200ms）：窗体、WebView2 与网页内容同步变透明，不露出深色底板
+    private void StartMinimizeFade()
+    {
+        if (_minTimer.Enabled || WindowState == FormWindowState.Minimized) return;
+        _restoreTimer.Stop();
+        _minStep = 0;
+        _minTimer.Start();
+    }
+
+    private void MinimizeTick(object? sender, EventArgs e)
+    {
+        _minStep++;
+        double t = Math.Min(1.0, _minStep / 12.0);
+        double ease = 1 - Math.Pow(1 - t, 2);
+        Opacity = Math.Max(0.02, 1 - ease * 0.98);
+        if (t >= 1)
+        {
+            _minTimer.Stop();
+            WindowState = FormWindowState.Minimized;
+            Opacity = 1.0; // 最小化后恢复，避免下次从托盘还原时仍半透明
+        }
+    }
+
+    // 从托盘恢复：整窗约 200ms 平滑淡入，与最小化淡出对称，避免突然显示
     private void RestoreFromTray()
     {
-        Show();
+        _minTimer.Stop();
+        _restoreTimer.Stop();
         WindowState = FormWindowState.Normal;
         PlaceAtBottomRight();
+        Opacity = 0.02;
+        Show();
+        _restoreStep = 0;
+        _restoreTimer.Start();
         Activate();
         try { _ = _webView.ExecuteScriptAsync("window.onResume && window.onResume();"); } catch { }
+    }
+
+    private void RestoreTick(object? sender, EventArgs e)
+    {
+        _restoreStep++;
+        double t = Math.Min(1.0, _restoreStep / 12.0);
+        Opacity = Math.Max(0.02, 1 - Math.Pow(1 - t, 2));
+        if (t >= 1)
+        {
+            _restoreTimer.Stop();
+            Opacity = 1.0;
+        }
     }
 
     // 在托盘图标附近弹出与程序同风格的深色圆角菜单
@@ -221,6 +330,9 @@ internal sealed class CountdownForm : Form
 
     private void CountdownForm_FormClosing(object? sender, FormClosingEventArgs e)
     {
+        _minTimer.Stop();
+        _restoreTimer.Stop();
+        _readyWatchdog.Stop();
         if (_allowClose) return;
         if (e.CloseReason is CloseReason.ApplicationExitCall or CloseReason.WindowsShutDown) return;
 
@@ -346,6 +458,19 @@ internal sealed class CountdownForm : Form
     // 拖动过程中根据光标位移计算位置，做短暂吸附并防止窗口被拖出多屏可见区域
     protected override void WndProc(ref Message m)
     {
+        // 覆盖任务栏/Alt+Tab 等外部还原路径：从最小化恢复时同样走平滑淡入
+        if (m.Msg == WM_SIZE)
+        {
+            int sizeType = m.WParam.ToInt32();
+            if (sizeType == 1) _wasMinimized = true; // SIZE_MINIMIZED
+            else if (_wasMinimized && !_restoreTimer.Enabled)
+            {
+                _wasMinimized = false;
+                Opacity = 0.02;
+                _restoreStep = 0;
+                _restoreTimer.Start();
+            }
+        }
         if (m.Msg == WM_WINDOWPOSCHANGING && _dragging && WindowState == FormWindowState.Normal
             && m.LParam != IntPtr.Zero)
         {
@@ -436,6 +561,7 @@ internal sealed class CountdownForm : Form
             {
                 BeginInvoke(new Action(async () =>
                 {
+                    _readyWatchdog.Stop();
                     _webReady = true;
                     await _webView.ExecuteScriptAsync("window.setAppVersion(" + JsonSerializer.Serialize(AppVersion) + ");");
                     var autoStart = IsAutoStartEnabled() ? "true" : "false";
@@ -522,7 +648,7 @@ internal sealed class CountdownForm : Form
                 switch (type)
                 {
                     case "close": Close(); break; // FormClosing 里询问“退出/隐藏到托盘”
-                    case "min": WindowState = FormWindowState.Minimized; break;
+                    case "min": StartMinimizeFade(); break;
                     case "max":
                         WindowState = WindowState == FormWindowState.Maximized
                             ? FormWindowState.Normal
@@ -796,16 +922,20 @@ internal sealed class CountdownForm : Form
         }
     }
 
-    private async void CountdownForm_Load(object? sender, EventArgs e)
+    private void CountdownForm_Load(object? sender, EventArgs e)
+    {
+        // 句柄已创建，这里再设一次，避免 WinForms 在 Show 时把构造阶段的最小化状态还原
+        if (_startMinimized) WindowState = FormWindowState.Minimized;
+        int disableTransitions = 1;
+        try { DwmSetWindowAttribute(Handle, DWMWA_TRANSITIONS_FORCEDISABLE, ref disableTransitions, sizeof(int)); }
+        catch { }
+        _ = LoadWebViewAsync();
+    }
+
+    private async Task LoadWebViewAsync()
     {
         try
         {
-            // 句柄已创建，这里再设一次，避免 WinForms 在 Show 时把构造阶段的最小化状态还原
-            if (_startMinimized) WindowState = FormWindowState.Minimized;
-            int disableTransitions = 1;
-            try { DwmSetWindowAttribute(Handle, DWMWA_TRANSITIONS_FORCEDISABLE, ref disableTransitions, sizeof(int)); }
-            catch { }
-
             var baseDir = AppContext.BaseDirectory;
             var htmlPath = Path.Combine(baseDir, "countdown.html");
             if (!File.Exists(htmlPath))
@@ -825,7 +955,13 @@ internal sealed class CountdownForm : Form
                 if (Directory.Exists(oldProfile)) CopyDirectory(oldProfile, userData);
             }
 
-            var env = await CoreWebView2Environment.CreateAsync(userDataFolder: userData);
+            _readyWatchdog.Start();
+            var options = new CoreWebView2EnvironmentOptions
+            {
+                AdditionalBrowserArguments = _noSandbox ? "--no-sandbox" : ""
+            };
+            var env = await CoreWebView2Environment.CreateAsync(
+                userDataFolder: userData, options: options);
             await _webView.EnsureCoreWebView2Async(env);
 
             var settings = _webView.CoreWebView2.Settings;

@@ -61,16 +61,7 @@
     transition:opacity .26s ease,transform .26s cubic-bezier(.2,.9,.3,1),visibility 0s,
                background .4s ease,border-color .4s ease,box-shadow .4s ease,color .4s ease
   }
-  /* 最小化收起动画：整卡向右下角缩小淡出，再交给宿主最小化窗口 */
-  body.minimizing{
-    transform-origin:100% 100%;
-    animation:minimize-out .22s cubic-bezier(.4,0,.7,.35) forwards;
-    pointer-events:none
-  }
-  @keyframes minimize-out{
-    from{opacity:1;transform:scale(1)}
-    to{opacity:0;transform:scale(.72)}
-  }
+  /* 最小化动画由宿主对整窗做透明度淡出，避免网页单独缩放露出窗体深色底板 */
   /* 按钮点击按压反馈 */
   .btn:active,.icobtn:active,.setting-row:active,.target:active,.sw:active{transform:scale(.96)}
   @keyframes fadeIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
@@ -154,19 +145,44 @@
     color-scheme:dark
   }
 
-  .clock{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+  /* 前导单位归零后渐隐收起，剩余卡片平滑放大并居中协调显示 */
+  .clock{display:flex;gap:9px;align-items:stretch;justify-content:center}
   .unit{
+    flex:1 1 0;min-width:0;max-width:230px;
     background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));
     border:1px solid var(--card-brd);border-radius:20px;padding:22px 4px 18px;text-align:center;
-    position:relative;overflow:hidden
+    position:relative;overflow:hidden;
+    transition:flex-grow .5s cubic-bezier(.22,1,.36,1),opacity .38s ease,
+               transform .5s cubic-bezier(.22,1,.36,1),padding .5s ease,margin .5s ease,
+               border-width .38s ease,
+               background .4s ease,background-color .4s ease,color .4s ease,
+               border-color .4s ease,box-shadow .4s ease,text-shadow .4s ease
+  }
+  .unit.hidden{
+    flex-grow:0;opacity:0;transform:scale(.82) translateY(-4px);
+    padding-left:0;padding-right:0;border-width:0;margin-right:-9px;pointer-events:none
   }
   .unit::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:.6}
   .num{
     font-size:46px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.5px;
-    line-height:1;text-shadow:0 0 26px rgba(108,140,255,.35)
+    line-height:1;text-shadow:0 0 26px rgba(108,140,255,.35);
+    transition:font-size .5s cubic-bezier(.22,1,.36,1),color .4s ease,text-shadow .4s ease
   }
-  .lab{font-size:12.5px;font-weight:600;color:var(--sub);margin-top:11px;letter-spacing:.06em;white-space:nowrap}
+  .lab{
+    font-size:12.5px;font-weight:600;color:var(--sub);margin-top:11px;letter-spacing:.06em;white-space:nowrap;
+    transition:font-size .5s cubic-bezier(.22,1,.36,1),margin-top .5s ease,color .4s ease
+  }
   .lab b{font-weight:800;color:var(--txt);margin-left:2px}
+  /* 剩余单位越少，卡片与数字越大，保持视觉重心 */
+  .clock[data-count="3"] .unit:not(.hidden){padding-top:26px;padding-bottom:21px}
+  .clock[data-count="3"] .num{font-size:54px}
+  .clock[data-count="3"] .lab{font-size:13.5px;margin-top:12px}
+  .clock[data-count="2"] .unit:not(.hidden){padding-top:32px;padding-bottom:26px}
+  .clock[data-count="2"] .num{font-size:64px}
+  .clock[data-count="2"] .lab{font-size:15px;margin-top:14px}
+  .clock[data-count="1"] .unit:not(.hidden){padding-top:40px;padding-bottom:32px}
+  .clock[data-count="1"] .num{font-size:76px}
+  .clock[data-count="1"] .lab{font-size:16px;margin-top:16px}
 
   .progress-wrap{position:relative}
   .progress-meta{text-align:center;font-size:13px;color:var(--sub);margin-bottom:9px}
@@ -443,7 +459,7 @@
     </div>
     <input type="datetime-local" id="targetInput" class="target-input">
 
-    <div class="clock" id="clock">
+    <div class="clock" id="clock" data-count="4">
       <div class="unit"><div class="num" id="d">00</div><div class="lab">天 <b>D</b></div></div>
       <div class="unit"><div class="num" id="h">00</div><div class="lab">时 <b>H</b></div></div>
       <div class="unit"><div class="num" id="m">00</div><div class="lab">分 <b>M</b></div></div>
@@ -486,7 +502,7 @@
         </label>
         <button class="setting-row" id="checkUpdateBtn">
           <span>检查更新</span>
-          <span class="row-value" id="appVersion">v2.0.1</span>
+          <span class="row-value" id="appVersion">v2.0.2</span>
         </button>
         <button class="about-card" id="feedbackBtn" title="前往 GitHub 提交问题反馈">
           <span class="about-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.3 2.4c-.7.25-1 .8-1 1.5v.3"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></svg></span>
@@ -632,7 +648,8 @@
 <script>
 (function(){
   var KEY='desktop_countdown_v2';
-  var SETUP_KEY='desktop_countdown_setup_done';
+  // v2.0.2 起改用新键：老用户升级后也能看到一次「是否设置专业模式」引导，完成后写入此键不再弹出
+  var SETUP_KEY='desktop_countdown_setup_done_v2';
   var $=function(id){return document.getElementById(id)};
   var pad=function(n){return n<10?'0'+n:''+n};
 
@@ -730,16 +747,26 @@
     return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
   }
 
+  // 连续的前导单位归零后渐隐收起，剩余卡片平滑放大并居中；vals 为空时保持四张卡全显
+  function updateClockLayout(vals){
+    var first=0;
+    if(vals){while(first<3&&vals[first]===0)first++}
+    var ids=['d','h','m','s'];
+    for(var i=0;i<4;i++)$(ids[i]).parentNode.classList.toggle('hidden',i<first);
+    $('clock').dataset.count=String(4-first);
+  }
   function showZeros(label){
     $('targetText').textContent=label;
     $('d').textContent='00';$('h').textContent='00';$('m').textContent='00';$('s').textContent='00';
     $('fill').style.width='100%';$('pPct').textContent='100%';
+    updateClockLayout(null);
   }
   function showDiff(start,end){
     var diff=end-Date.now();
     if(diff<=0){
       $('d').textContent='00';$('h').textContent='00';$('m').textContent='00';$('s').textContent='00';
       $('fill').style.width='0%';$('pPct').textContent='0%';
+      updateClockLayout(null);
       return;
     }
     var days=Math.floor(diff/86400000);
@@ -748,6 +775,7 @@
     var secs=Math.floor(diff%60000/1000);
     $('d').textContent=pad(days);$('h').textContent=pad(hours);
     $('m').textContent=pad(mins);$('s').textContent=pad(secs);
+    updateClockLayout([days,hours,mins,secs]);
     var total=end-start>0?end-start:86400000;
     var passed=Math.max(0,Date.now()-start);
     var pct=Math.max(0,Math.min(100,passed/total*100));
@@ -989,17 +1017,10 @@
   ['setupClose','welcomeClose','workClose'].forEach(function(id){
     $(id).addEventListener('click',function(){nativeMsg({type:'close'})});
   });
-  // 最小化：先播放收起动画，动画结束后再通知宿主真正最小化窗口
-  var minimizing=false;
+  // 最小化：通知宿主对整窗平滑淡出后再最小化，避免网页单独缩放产生黑影
   function playMinimize(){
-    if(minimizing)return;
-    minimizing=true;
     $('tip').classList.remove('show');
-    document.body.classList.add('minimizing');
-    setTimeout(function(){
-      nativeMsg({type:'min'});
-      setTimeout(function(){document.body.classList.remove('minimizing');minimizing=false},160);
-    },220);
+    nativeMsg({type:'min'});
   }
   $('winMin').addEventListener('click',playMinimize);
   ['setupMin','welcomeMin','workMin'].forEach(function(id){

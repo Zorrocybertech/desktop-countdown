@@ -230,10 +230,52 @@
   .setup input[type=time]::-webkit-calendar-picker-indicator{
     position:absolute;right:12px;top:50%;transform:translateY(-50%);cursor:pointer
   }
-  .time-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+  .time-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;width:100%;min-width:0}
   .time-grid .field-label{margin-bottom:5px}
   .time-grid input[type=time]{padding:11px 10px;font-size:23px}
   .time-grid input[type=time]::-webkit-calendar-picker-indicator{right:9px;width:15px;height:15px}
+  /* 专业模式：可滚动的时间节点列表 + 固定底栏 */
+  .setup-top,.setup-actions{flex:none}
+  .work-scroll{
+    flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+    display:flex;flex-direction:column;gap:8px;padding:2px 7px 2px 2px;
+    scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent
+  }
+  .work-scroll::-webkit-scrollbar{width:7px}
+  .work-scroll::-webkit-scrollbar-button{display:none}
+  .work-scroll::-webkit-scrollbar-track{background:transparent}
+  .work-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.28);border-radius:7px}
+  .work-scroll::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.45)}
+  .node-card{
+    min-width:0;padding:6px 9px 7px;border-radius:13px;
+    background:rgba(255,255,255,.04);border:1px solid var(--card-brd);
+    transition:border-color .2s,background .2s
+  }
+  .node-card:focus-within{border-color:rgba(108,140,255,.65);background:rgba(108,140,255,.07)}
+  .node-head{display:flex;align-items:center;gap:4px;height:20px;margin-bottom:5px}
+  .node-name{
+    flex:1;min-width:0;width:100%;padding:2px 4px;border-radius:6px;
+    border:1px solid transparent;background:transparent;color:var(--txt);
+    font-size:12.5px;font-weight:600;letter-spacing:.03em;outline:none;font-family:inherit
+  }
+  .node-name:hover{background:rgba(255,255,255,.06);border-color:var(--card-brd)}
+  .node-name:focus{background:rgba(255,255,255,.1);border-color:var(--accent)}
+  .node-name.fixed{cursor:default;opacity:.86}
+  .node-name.fixed:hover{background:transparent;border-color:transparent}
+  .node-del{
+    width:20px;height:20px;flex:none;padding:0;border:none;border-radius:6px;
+    background:rgba(255,95,87,.13);color:#ff9f98;cursor:pointer;
+    font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center;transition:.2s
+  }
+  .node-del:hover{background:rgba(255,95,87,.28);color:#fff}
+  .node-card input[type=time]{min-width:0;padding:7px 10px;font-size:21px}
+  .node-card input[type=time]::-webkit-calendar-picker-indicator{right:8px;width:15px;height:15px}
+  .add-node{
+    width:100%;padding:7px;border-radius:11px;
+    border:1px dashed rgba(108,140,255,.48);background:rgba(108,140,255,.08);
+    color:var(--txt);font-size:12.5px;font-weight:600;cursor:pointer;transition:.2s;font-family:inherit
+  }
+  .add-node:hover{background:rgba(108,140,255,.18);border-color:rgba(108,140,255,.8)}
   .setting-row{
     display:flex;align-items:center;justify-content:space-between;width:100%;
     padding:9px 13px;border-radius:12px;
@@ -287,8 +329,8 @@
 
   /* 计时到达：全屏主题渐变 + 发光完成徽章 + 双操作 */
   .done{
-    position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    padding:40px 22px;text-align:center;border-radius:24px;overflow:hidden;
+    position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+    padding:62px 28px 28px;text-align:center;border-radius:24px;overflow:hidden;
     background:radial-gradient(circle at 50% 22%,rgba(108,140,255,.16),transparent 62%),
                linear-gradient(150deg,var(--bg1),var(--bg2))
   }
@@ -298,7 +340,7 @@
     filter:blur(70px);opacity:.22;pointer-events:none
   }
   .done-badge{
-    position:relative;width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    position:relative;flex:none;margin-top:6px;width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;
     background:linear-gradient(135deg,var(--glow1),var(--glow2));
     box-shadow:0 0 32px rgba(108,140,255,.45),inset 0 1px 0 rgba(255,255,255,.35);
     animation:badgePop .55s cubic-bezier(.2,1.35,.4,1)
@@ -311,18 +353,19 @@
   @keyframes badgePop{from{transform:scale(.45);opacity:0}to{transform:scale(1);opacity:1}}
   @keyframes badgePulse{0%{transform:scale(.92);opacity:.6}100%{transform:scale(1.38);opacity:0}}
   .done h2{
-    font-size:22px;font-weight:800;letter-spacing:.06em;margin-top:16px;padding-left:.55em;
+    font-size:23px;font-weight:800;letter-spacing:.06em;margin-top:22px;padding-left:.55em;line-height:1.3;
     background:linear-gradient(90deg,var(--txt),var(--glow2));
     -webkit-background-clip:text;background-clip:text;color:transparent
   }
-  .done-sub{font-size:12px;color:var(--sub);margin-top:6px}
+  .done-sub{font-size:13px;color:var(--sub);margin-top:12px;line-height:1.4}
   .done-time{
-    display:inline-flex;align-items:center;gap:5px;margin-top:9px;padding:4px 12px;border-radius:999px;
-    font-size:11px;color:var(--txt);background:rgba(255,255,255,.07);
+    display:inline-flex;align-items:center;gap:5px;margin-top:16px;padding:6px 14px;border-radius:999px;
+    font-size:12px;color:var(--txt);background:rgba(255,255,255,.07);
     border:1px solid var(--card-brd);font-variant-numeric:tabular-nums
   }
-  .done-actions{display:flex;gap:10px;width:100%;max-width:272px;margin-top:18px}
-  .done .btn{flex:1;padding:10px 8px;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px}
+  .done-actions{display:flex;gap:10px;width:100%;max-width:280px;margin-top:auto}
+  .done-actions.single{max-width:216px}
+  .done .btn{flex:1;padding:11px 12px;font-size:14px;display:flex;align-items:center;justify-content:center;gap:6px}
   .done .btn.danger{background:rgba(255,95,87,.13);border-color:rgba(255,95,87,.42);color:#ffb2ac}
   .done .btn.danger:hover{background:rgba(255,95,87,.24)}
   .done .btn .pwr{font-size:15px;line-height:1}
@@ -502,7 +545,7 @@
         </label>
         <button class="setting-row" id="checkUpdateBtn">
           <span>检查更新</span>
-          <span class="row-value" id="appVersion">v2.0.2</span>
+          <span class="row-value" id="appVersion">v2.0.3</span>
         </button>
         <button class="about-card" id="feedbackBtn" title="前往 GitHub 提交问题反馈">
           <span class="about-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.3 2.4c-.7.25-1 .8-1 1.5v.3"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></svg></span>
@@ -528,7 +571,7 @@
       <div class="setup-content welcome-content">
         <div class="welcome-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h4M8 16h8"/></svg></div>
         <div class="welcome-title">是否设置专业模式？</div>
-        <div class="welcome-desc">专业模式可按上班、午餐、午休、下班依次倒计时。<br>选择「否」进入简易模式，只需设置目标时间。</div>
+        <div class="welcome-desc">专业模式可按自定义的时间节点依次倒计时。<br>选择「否」进入简易模式，只需设置目标时间。</div>
       </div>
       <div class="setup-actions">
         <button class="btn" id="welcomeNo">否，进入简易模式</button>
@@ -536,7 +579,7 @@
       </div>
     </div>
 
-    <!-- 专业模式设置：上班、午餐、午休、下班依次倒计时 -->
+    <!-- 专业模式设置：上班 / 下班固定，中间节点可改名、删除、新增 -->
     <div class="setup" id="workSetup">
       <div class="setup-top">
         <div class="setup-title"><span class="setup-ico">▦</span><span>专业模式设置</span></div>
@@ -545,26 +588,10 @@
           <button class="macdot close" id="workClose" title="关闭"></button>
         </div>
       </div>
-      <div class="setup-content">
-        <div class="time-grid">
-          <div>
-            <div class="field-label">上班时间</div>
-            <input type="time" id="workStart" value="00:00">
-          </div>
-          <div>
-            <div class="field-label">午餐时间</div>
-            <input type="time" id="workLunch" value="00:00">
-          </div>
-          <div>
-            <div class="field-label">午休时间</div>
-            <input type="time" id="workNap" value="00:00">
-          </div>
-          <div>
-            <div class="field-label">下班时间</div>
-            <input type="time" id="workEnd" value="00:00">
-          </div>
-        </div>
-        <div class="setup-hint">依次执行「距午餐 → 距午休 → 距下班」倒计时，到达各时间时提示</div>
+      <div class="work-scroll" id="workScroll">
+        <div class="time-grid" id="workNodes"></div>
+        <button class="add-node" id="workAdd">＋ 新增时间点</button>
+        <div class="setup-hint" id="workHint"></div>
       </div>
       <div class="setup-actions">
         <button class="btn" id="workNo">取消</button>
@@ -578,7 +605,7 @@
       <h2 id="doneTitle">时间到！</h2>
       <div class="done-sub" id="doneSub">下班时间到，辛苦了</div>
       <div class="done-time" id="doneTime">◷ 00:00</div>
-      <div class="done-actions">
+      <div class="done-actions" id="doneActions">
         <button class="btn" id="doneBack">返回计时器</button>
         <button class="btn danger" id="doneShutdown"><span class="pwr">⏻</span>关机</button>
       </div>
@@ -667,16 +694,43 @@
     var p=String(hms||'').split(':');
     return (+p[0]||0)*60+(+p[1]||0);
   }
+  // 老用户判定：v2.0.3 之前已有本地配置或已完成引导标记；新用户默认仅「上班→午休→下班」
+  var isLegacyUser=false;
+  try{isLegacyUser=!!(localStorage.getItem(KEY)||localStorage.getItem(SETUP_KEY))}catch(e){}
+  function defaultWorkNodes(legacy){
+    var ns=[{name:'上班时间',time:DEFAULT_HMS,fixed:'start'}];
+    if(legacy)ns.push({name:'午餐时间',time:DEFAULT_HMS});
+    ns.push({name:'午休时间',time:DEFAULT_HMS});
+    ns.push({name:'下班时间',time:DEFAULT_HMS,fixed:'end'});
+    return ns;
+  }
   var state={
     target:0,start:0,theme:'aurora',
-    mode:'once',workMode:false,
-    workTimes:{start:DEFAULT_HMS,lunch:DEFAULT_HMS,nap:DEFAULT_HMS,end:DEFAULT_HMS}
+    mode:'once',workMode:false,workNodes:null
   };
   try{
     var raw=localStorage.getItem(KEY);
     if(raw){var p=JSON.parse(raw);for(var k in p){if(p.hasOwnProperty(k))state[k]=p[k]}}
   }catch(e){}
-  if(!state.workTimes)state.workTimes={start:DEFAULT_HMS,lunch:DEFAULT_HMS,nap:DEFAULT_HMS,end:DEFAULT_HMS};
+  if(!Array.isArray(state.workNodes)||state.workNodes.length<2){
+    var t=state.workTimes||{};
+    var legacy=isLegacyUser||!!(t.start||t.lunch||t.nap||t.end);
+    if(legacy&&(t.start||t.lunch||t.nap||t.end)){
+      // 老用户升级：保留午餐时间与午休时间，以及原有时间设置
+      state.workNodes=[
+        {name:'上班时间',time:t.start||DEFAULT_HMS,fixed:'start'},
+        {name:'午餐时间',time:t.lunch||DEFAULT_HMS},
+        {name:'午休时间',time:t.nap||DEFAULT_HMS},
+        {name:'下班时间',time:t.end||DEFAULT_HMS,fixed:'end'}
+      ];
+    }else{
+      state.workNodes=defaultWorkNodes(legacy);
+    }
+  }
+  state.workNodes[0].name='上班时间';state.workNodes[0].fixed='start';
+  var lastNode=state.workNodes[state.workNodes.length-1];
+  lastNode.name='下班时间';lastNode.fixed='end';
+  delete state.workTimes;
   state.mode='once';
   // 过期的目标时间（如昨天设定的）不再在次日打开时显示「时间到」
   if(state.target<=Date.now()){state.target=0;state.start=0}
@@ -686,21 +740,40 @@
   }
   var finished=false,activeStage=-1,stageDay=new Date();
   var lastDayKey=new Date().toDateString();
-  var STAGE_META=[
-    {name:'午餐',sub:'午餐时间到，先去吃饭吧'},
-    {name:'午休',sub:'午休时间到，稍作休息吧'},
-    {name:'下班',sub:'下班时间到，辛苦了'}
-  ];
-  function hasWorkSchedule(){
-    var t=state.workTimes||{};
-    return [t.start,t.lunch,t.nap,t.end].some(function(v){return v&&v!==DEFAULT_HMS});
+  function shortName(label){return String(label||'').replace(/时间$/,'').trim()||'自定义'}
+  function arrivalSub(node,isLast){
+    var s=shortName(node.name);
+    if(isLast)return '下班时间到，辛苦了';
+    if(s==='午餐')return '午餐时间到，先去吃饭吧';
+    if(s==='午休')return '午休时间到，稍作休息吧';
+    return s+'时间到';
   }
-  // 专业模式的 3 段依次倒计时：上班→午餐、午餐→午休、午休→下班
+  function validWorkNodes(){
+    var ns=state.workNodes||[];
+    if(ns.length<2)return [];
+    var prev=-1;
+    for(var i=0;i<ns.length;i++){
+      if(!ns[i]||!ns[i].time)return [];
+      var m=hmsToMinutes(ns[i].time);
+      if(m<=prev)return [];
+      prev=m;
+    }
+    return ns;
+  }
+  function hasWorkSchedule(){return validWorkNodes().length>=2}
+  // 专业模式按节点顺序依次倒计时：每两个相邻时间点之间为一段
   function workStages(day){
-    var t=state.workTimes||{};
+    var ns=validWorkNodes();
+    if(ns.length<2)return [];
     var base=new Date(day.getFullYear(),day.getMonth(),day.getDate()).getTime();
-    var pts=[t.start,t.lunch,t.nap,t.end].map(function(h){return base+hmsToMinutes(h)*60000});
-    return STAGE_META.map(function(m,i){return {name:m.name,sub:m.sub,start:pts[i],end:pts[i+1]}});
+    var pts=ns.map(function(n){return base+hmsToMinutes(n.time)*60000});
+    var out=[];
+    for(var i=1;i<ns.length;i++){
+      out.push({name:shortName(ns[i].name),label:ns[i].name,
+                sub:arrivalSub(ns[i],i===ns.length-1),
+                start:pts[i-1],end:pts[i],isLast:i===ns.length-1});
+    }
+    return out;
   }
   // 同步当前模式下的起止时间：专业模式跨天顺延到下一次；简易模式只维护目标时间
   function syncSchedule(){
@@ -721,6 +794,7 @@
   }
   syncSchedule();
   function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+  save();
   function updateModeBtn(){
     var toPro=!state.workMode;
     $('modeBtnText').textContent=toPro?'专业模式':'简易模式';
@@ -909,17 +983,60 @@
       openWorkSetup(false);
     }
   });
-  var workSetupFirst=false;
+  var workSetupFirst=false,workingNodes=[];
+  function updateWorkHint(nodes){
+    var parts=nodes.slice(1).map(function(n){return '距'+shortName(n.name)});
+    $('workHint').textContent='依次执行「'+(parts.join(' → ')||'距下班')+'」倒计时，到达各时间时提示';
+  }
+  function renderWorkNodes(){
+    var box=$('workNodes');box.innerHTML='';
+    workingNodes.forEach(function(n,i){
+      var fixed=(i===0||i===workingNodes.length-1);
+      var card=document.createElement('div');card.className='node-card';
+      var head=document.createElement('div');head.className='node-head';
+      if(fixed){
+        var label=document.createElement('div');label.className='node-name fixed';
+        label.textContent=i===0?'上班时间':'下班时间';
+        head.appendChild(label);
+      }else{
+        var name=document.createElement('input');
+        name.type='text';name.className='node-name';name.maxLength=14;
+        name.placeholder='时间名称';name.value=n.name||'';
+        name.addEventListener('input',function(){n.name=this.value});
+        head.appendChild(name);
+        var del=document.createElement('button');
+        del.type='button';del.className='node-del';del.textContent='×';
+        del.setAttribute('aria-label','删除此时间点');
+        del.addEventListener('click',function(){
+          workingNodes.splice(i,1);
+          renderWorkNodes();
+        });
+        head.appendChild(del);
+      }
+      var time=document.createElement('input');
+      time.type='time';time.className='node-time';time.value=n.time||'';
+      time.addEventListener('input',function(){n.time=this.value});
+      time.addEventListener('change',function(){n.time=this.value});
+      card.appendChild(head);card.appendChild(time);box.appendChild(card);
+    });
+    updateWorkHint(workingNodes);
+  }
   function openWorkSetup(firstRun){
     workSetupFirst=!!firstRun;
-    var t=state.workTimes||{};
-    $('workStart').value=t.start||DEFAULT_HMS;
-    $('workLunch').value=t.lunch||DEFAULT_HMS;
-    $('workNap').value=t.nap||DEFAULT_HMS;
-    $('workEnd').value=t.end||DEFAULT_HMS;
+    workingNodes=(state.workNodes||defaultWorkNodes(isLegacyUser)).map(function(n){
+      return {name:n.name,time:n.time,fixed:n.fixed};
+    });
     $('workNo').textContent=firstRun?'否，进入简易模式':'取消';
+    renderWorkNodes();
+    $('workScroll').scrollTop=0;
     $('workSetup').classList.add('show');
   }
+  $('workAdd').addEventListener('click',function(){
+    var at=Math.max(1,workingNodes.length-1);
+    workingNodes.splice(at,0,{name:'自定义时间',time:''});
+    renderWorkNodes();
+    var sc=$('workScroll');sc.scrollTop=sc.scrollHeight;
+  });
   $('workNo').addEventListener('click',function(){
     $('workSetup').classList.remove('show');
     if(workSetupFirst){
@@ -928,12 +1045,25 @@
     }
   });
   $('workYes').addEventListener('click',function(){
-    var s=$('workStart').value,l=$('workLunch').value,n=$('workNap').value,e=$('workEnd').value;
-    if(!s||!l||!n||!e){showToast('请填写全部四个时间');return}
-    if(!(hmsToMinutes(s)<hmsToMinutes(l)&&hmsToMinutes(l)<hmsToMinutes(n)&&hmsToMinutes(n)<hmsToMinutes(e))){
-      showToast('请按 上班 < 午餐 < 午休 < 下班 设置');return;
+    var nodes=workingNodes.map(function(n,i){
+      return {
+        name:i===0?'上班时间':(i===workingNodes.length-1?'下班时间':(String(n.name||'').trim()||'自定义时间')),
+        time:n.time||'',
+        fixed:i===0?'start':(i===workingNodes.length-1?'end':undefined)
+      };
+    });
+    var first=nodes[0],last=nodes[nodes.length-1];
+    if(!first.time||!last.time){showToast('请填写上班时间和下班时间');return}
+    // 中间节点留空时间视为删除；按时间先后自动排序
+    var mids=nodes.slice(1,-1).filter(function(n){return !!n.time});
+    mids.sort(function(a,b){return hmsToMinutes(a.time)-hmsToMinutes(b.time)});
+    var finalNodes=[first].concat(mids,[last]);
+    for(var i=1;i<finalNodes.length;i++){
+      if(hmsToMinutes(finalNodes[i].time)<=hmsToMinutes(finalNodes[i-1].time)){
+        showToast('请按时间先后顺序设置（上班 < 各时间点 < 下班）');return;
+      }
     }
-    state.workTimes={start:s,lunch:l,nap:n,end:e};
+    state.workNodes=finalNodes;
     state.workMode=true;state.mode='once';state.target=0;state.start=0;
     try{localStorage.setItem(SETUP_KEY,'1')}catch(e){}
     syncSchedule();save();render();updateModeBtn();
@@ -948,7 +1078,7 @@
     $('resetDialog').classList.remove('show');
     try{localStorage.removeItem(KEY);localStorage.removeItem(SETUP_KEY)}catch(e){}
     state={target:0,start:0,theme:state.theme,mode:'once',workMode:false,
-           workTimes:{start:DEFAULT_HMS,lunch:DEFAULT_HMS,nap:DEFAULT_HMS,end:DEFAULT_HMS}};
+           workNodes:defaultWorkNodes(false)};
     finished=false;
     if(confTimer){clearInterval(confTimer);confTimer=null;cx.clearRect(0,0,conf.width,conf.height)}
     $('done').classList.remove('show');
@@ -1163,19 +1293,25 @@
 
   function celebrate(st){
     var isWork=state.workMode;
-    var isLast=!isWork||(st&&st.name==='下班');
-    $('doneTitle').textContent=isWork?st.name+'时间到':'时间到！';
-    $('doneSub').textContent=isWork?st.sub:(state.mode==='once'?'目标时间已到，辛苦了':'下班时间到，辛苦了');
+    var isLast=!isWork||(st&&st.isLast);
+    var title=isWork?st.name+'时间到':'时间到！';
+    var sub=isWork?st.sub:(state.mode==='once'?'目标时间已到，辛苦了':'下班时间到，辛苦了');
+    var showSub=!!sub&&sub!==title;
+    $('doneTitle').textContent=title;
+    $('doneSub').textContent=showSub?sub:'';
+    $('doneSub').style.display=showSub?'':'none';
     var t=new Date(state.target);
     $('doneTime').textContent='◷ '+pad(t.getHours())+':'+pad(t.getMinutes());
     $('doneBack').textContent=isLast?'返回计时器':'继续下一段';
     $('doneShutdown').style.display=isLast?'':'none';
+    $('doneActions').classList.toggle('single',!isLast);
     $('done').classList.remove('show');void $('done').offsetWidth;
     $('done').classList.add('show');
     if(isLast)launchConfetti();
   }
   $('doneBack').addEventListener('click',function(){
-    if(state.workMode&&activeStage>=0&&activeStage<2){
+    var stages=state.workMode?workStages(stageDay):[];
+    if(state.workMode&&activeStage>=0&&activeStage<stages.length-1){
       finished=false;
       $('done').classList.remove('show');
       syncSchedule();render();
